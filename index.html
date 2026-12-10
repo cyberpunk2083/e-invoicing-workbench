@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Offline guarantee: the Content-Security-Policy below forbids every network
+     request (scripts, styles, fonts, images, fetch/XHR, WebSocket, forms). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="E-Invoicing Workbench – offline UBL / EN 16931 / Peppol BIS invoice viewer, validator, generator and reference tool">
+<title>E-Invoicing Workbench</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5fbf'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3EeI%3C/text%3E%3C/svg%3E">
+<!--EIW:STYLE-->
+</head>
+<body>
+<noscript>E-Invoicing Workbench requires JavaScript (it runs entirely offline in this page).</noscript>
+<div id="app"><p style="font:14px system-ui;padding:24px">Loading E-Invoicing Workbench… If this message stays, build the application with <code>npm run build</code> and open <code>dist/e-invoicing-workbench.html</code>.</p></div>
+<!--EIW:SCRIPT-->
+</body>
+</html>

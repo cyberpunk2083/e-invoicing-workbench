@@ -1,0 +1,20 @@
+{
+  "passed": 1899,
+  "failed": 0,
+  "total": 1899,
+  "agreement": "100.00%",
+  "suites": [
+    "Invoice-unit-UBL",
+    "CreditNote-unit-UBL",
+    "unit-UBL-DE",
+    "unit-UBL-DK",
+    "unit-UBL-GR",
+    "unit-UBL-IT",
+    "unit-UBL-NL",
+    "unit-UBL-NO",
+    "unit-UBL-PEPPOL",
+    "unit-UBL-SE",
+    "unit-UBL-SK"
+  ],
+  "date": "2026-12-10"
+}

@@ -1,0 +1,10 @@
+node_modules/
+vendor/
+dist/
+src/generated/
+*.log
+.DS_Store
+Thumbs.db
+# OpenPeppol artefacts are fetched locally by `npm run fetch-sources` and are
+# not redistributed in this repository (see documentation/ATTRIBUTION.md).
+schematron/peppol/*.sch
