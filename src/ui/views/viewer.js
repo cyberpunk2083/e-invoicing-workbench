@@ -33,7 +33,7 @@ export default {
     const draw = () => {
       const c = app.current;
       if (!c?.invoice) {
-        mount(main, pageHead('Invoice Viewer', 'Human-readable rendering of UBL Invoice and CreditNote documents'),
+        mount(main, pageHead('Invoice Viewer', 'Human-readable rendering of UBL Invoice / CreditNote and CII documents'),
           c?.error ? h('div.verdict.bad', c.error) : null, needDocument(app));
         return;
       }
@@ -45,7 +45,7 @@ export default {
       const header = card(null, h('div.inv-head',
         h('div',
           h('div.inv-title', `${inv.docType === 'CreditNote' ? 'Credit note' : 'Invoice'} ${inv.id}`),
-          h('div.muted', cn('UNCL1001', inv.typeCode)),
+          h('div.muted', cn('UNCL1001', inv.typeCode), ' · ', inv.syntax === 'CII' ? 'UN/CEFACT CII' : 'UBL 2.1'),
           h('dl.kv', { style: { marginTop: '10px' } },
             h('dt', 'Issue date'), h('dd', inv.issueDate),
             inv.dueDate ? [h('dt', 'Due date'), h('dd', inv.dueDate)] : null,
@@ -133,7 +133,8 @@ export default {
         h('button.btn', { onclick: () => app.navigate('validator') }, 'Validation report'),
         h('button.btn', { onclick: () => copyText(JSON.stringify(inv, null, 2), 'Invoice model JSON copied') }, 'Copy as JSON'),
         h('button.btn', { onclick: () => download(c.name.replace(/\.xml$/i, '') + '.json', JSON.stringify(inv, null, 2), 'application/json') }, 'Export JSON'),
-        h('button.btn', { onclick: () => window.print() }, 'Print / PDF'),
+        h('button.btn', { onclick: () => app.navigate('generator', { fromCurrent: true }) }, inv.syntax === 'CII' ? 'Convert to UBL' : 'Edit in Generator'),
+        h('button.btn', { onclick: () => window.print(), title: 'Print, or choose "Save as PDF" in the print dialog' }, 'Print / PDF'),
       ]), header, parties, refCard, lines, acs, vat, check, notes, att);
     };
     draw();

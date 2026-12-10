@@ -20,11 +20,13 @@ if (!pairs.length) {
   // default: all suites from vendor/ (see tools/fetch-sources.mjs)
   const V = 'vendor';
   const cen = 'schematron/cen/CEN-EN16931-UBL.sch', pep = 'schematron/peppol/PEPPOL-EN16931-UBL.sch';
+  const cenCii = 'schematron/cen/CEN-EN16931-CII.sch', pepCii = 'schematron/peppol/PEPPOL-EN16931-CII.sch';
   const add = (sch, dir) => { if (fs.existsSync(sch) && fs.existsSync(dir)) pairs.push(sch, dir); };
   add(cen, `${V}/eInvoicing-EN16931/test/Invoice-unit-UBL`);
   add(cen, `${V}/eInvoicing-EN16931/test/CreditNote-unit-UBL`);
+  add(cenCii, `${V}/eInvoicing-EN16931/test/cii`);
   if (fs.existsSync(`${V}/peppol-bis-invoice-3/rules`)) {
-    for (const d of fs.readdirSync(`${V}/peppol-bis-invoice-3/rules`).filter((x) => x.startsWith('unit-UBL-'))) add(pep, `${V}/peppol-bis-invoice-3/rules/${d}`);
+    for (const d of fs.readdirSync(`${V}/peppol-bis-invoice-3/rules`).filter((x) => /^unit-(UBL|CII)-/.test(x))) add(d.includes('CII') ? pepCii : pep, `${V}/peppol-bis-invoice-3/rules/${d}`);
   }
   if (!pairs.length) { console.error('No test suites found. Run: npm run fetch-sources'); process.exit(2); }
 }

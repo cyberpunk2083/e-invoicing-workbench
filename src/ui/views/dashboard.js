@@ -52,7 +52,7 @@ export default {
         h('p.muted', `Build ${app.buildInfo?.version || 'dev'} · ${app.buildInfo?.date || ''}`),
         recent.length ? [h('strong', 'Recent files (this browser)'), h('ul', recent.map((x) => h('li', `${x.name} — ${x.type}`)))] : null));
 
-      mount(main, pageHead('Dashboard', 'E-invoice inspection, validation and generation — UBL 2.1 · EN 16931 · Peppol BIS Billing 3.0'),
+      mount(main, pageHead('Dashboard', 'E-invoice inspection, validation and generation — UBL 2.1 · UN/CEFACT CII · EN 16931 · Peppol BIS Billing 3.0'),
         stats, h('div', { style: { height: '16px' } }), h('div.grid.g2', h('div', docCard, issuesCard), h('div', setsCard, tools, about)));
     };
     draw();

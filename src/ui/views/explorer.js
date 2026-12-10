@@ -22,7 +22,7 @@ export default {
       const showNode = (el) => {
         const path = nodePath(el);
         const terms = termsForPath(path, docType);
-        const def = elementDefinition(app.structure, el);
+        const def = app.current?.type?.syntax === 'UBL' ? elementDefinition(app.structure, el) : '';
         const rel = rulesForElement(catalogue(), prefixedName(el)).slice(0, 30);
         const issues = (app.report?.issues || []).filter((i) => i.node === el || (i.node && i.node.ownerElement === el));
         mount(detail, h('div',

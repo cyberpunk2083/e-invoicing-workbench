@@ -1,6 +1,6 @@
 import { h, mount, card, field, toast, download, copyText, debounce, fmtAmount, pill } from '../dom.js';
 import { pageHead } from '../app.js';
-import { generateUbl, sampleModel, PEPPOL_CUSTOMIZATION, PEPPOL_PROFILE, EN16931_CUSTOMIZATION } from '../../invoice/generator.js';
+import { generateUbl, sampleModel, modelFromInvoice, PEPPOL_CUSTOMIZATION, PEPPOL_PROFILE, EN16931_CUSTOMIZATION } from '../../invoice/generator.js';
 import { NAMES } from '../../data/codelists.js';
 import { sourceView } from '../xmlview.js';
 import { validateXml } from '../../validation/engine.js';
@@ -11,23 +11,6 @@ let model = null;
 const opts = (list, extra = []) => [...extra, ...Object.entries(NAMES[list] || {}).map(([k, v]) => [k, `${k} – ${v}`])];
 
 /** Convert a parsed invoice (parser.js) into a generator model. */
-export function modelFromInvoice(inv) {
-  const pm = inv.paymentMeans[0] || {};
-  const acct = pm.accounts?.[0] || {};
-  const exemptions = {};
-  for (const b of inv.vatBreakdown) if (b.exemptionCode || b.exemptionReason) exemptions[b.category] = { code: b.exemptionCode, text: b.exemptionReason };
-  return {
-    docType: inv.docType, customizationId: inv.customizationId, profileId: inv.profileId, id: inv.id, issueDate: inv.issueDate, dueDate: inv.dueDate,
-    typeCode: inv.typeCode, currency: inv.currency, buyerReference: inv.buyerReference, orderReference: inv.orderReference, salesOrderReference: inv.salesOrderReference,
-    contractReference: inv.contractReference, projectReference: inv.projectReference, notes: inv.notes, paymentTerms: inv.paymentTerms, accountingCost: inv.accountingCost,
-    period: inv.period, billingReferences: inv.billingReferences, despatchReference: inv.despatchReference, receiptReference: inv.receiptReference,
-    seller: inv.seller, buyer: inv.buyer, delivery: inv.delivery,
-    paymentMeans: { code: pm.code, text: pm.text, paymentId: pm.paymentId, iban: acct.id, accountName: acct.name, bic: acct.bic },
-    allowanceCharges: inv.allowanceCharges.map((a) => ({ ...a })), prepaid: inv.totals.prepaid, rounding: inv.totals.rounding, exemptions,
-    attachments: inv.attachments,
-    lines: inv.lines.map((l) => ({ ...l, allowanceCharges: l.allowanceCharges.map((a) => ({ ...a })) })),
-  };
-}
 
 export default {
   id: 'generator', title: 'Invoice Generator', icon: '✎', group: 'Workbench',

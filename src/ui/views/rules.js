@@ -12,6 +12,7 @@ function family(id) {
   if (/^BR-DEC-/.test(id)) return 'Decimals (BR-DEC)';
   if (/^BR-\d/.test(id)) return 'Core (BR-nn)';
   if (/^UBL-(SR|CR|DT)-/.test(id)) return 'UBL syntax (UBL-SR/CR/DT)';
+  if (/^CII-(SR|DT)-/.test(id)) return 'CII syntax (CII-SR/DT)';
   if (/^PEPPOL-EN16931-/.test(id)) return 'Peppol EN 16931';
   if (/^PEPPOL-COMMON-/.test(id)) return 'Peppol common';
   const m = /^([A-Z]{2})-R-/.exec(id);
@@ -63,6 +64,11 @@ export default {
           h('button.btn.sm', { onclick: () => copyText(r.test, 'Test copied') }, 'Copy test'),
           h('button.btn.sm', { onclick: () => copyText(`<rule context="${r.context}">\n  <assert id="${r.id}" flag="${r.flag}" test="${r.test.replace(/"/g, '&quot;').replace(/</g, '&lt;')}">${r.message}</assert>\n</rule>`, 'Rule copied as Schematron') }, 'Copy as Schematron'),
           app.current?.dom ? h('button.btn.sm.primary', { onclick: () => {
+            const set = app.registry.get(r.setId);
+            if (set?.syntax && set.syntax !== app.current.type?.syntax) {
+              mount(testBox, h('div.small', { style: { marginTop: '8px' } }, pill('neutral', 'not applicable'), ` This rule set is for ${set.syntax} documents; ${app.current.name} is ${app.current.type?.label || 'not an invoice'}.`));
+              return;
+            }
             const compiled = app.registry.compile(r.setId);
             const res = runSchematron(compiled, app.current.dom, { onlyIds: new Set([r.id]) });
             const mine = res.results.filter((x) => x.id === r.id);

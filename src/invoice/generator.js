@@ -196,3 +196,22 @@ export function sampleModel() {
     ],
   };
 }
+
+/** Business model (from parser.js or cii-parser.js) → generator form model; used for editing and CII → UBL conversion. */
+export function modelFromInvoice(inv) {
+  const pm = inv.paymentMeans[0] || {};
+  const acct = pm.accounts?.[0] || {};
+  const exemptions = {};
+  for (const b of inv.vatBreakdown) if (b.exemptionCode || b.exemptionReason) exemptions[b.category] = { code: b.exemptionCode, text: b.exemptionReason };
+  return {
+    docType: inv.docType, customizationId: inv.customizationId, profileId: inv.profileId, id: inv.id, issueDate: inv.issueDate, dueDate: inv.dueDate,
+    typeCode: inv.typeCode, currency: inv.currency, buyerReference: inv.buyerReference, orderReference: inv.orderReference, salesOrderReference: inv.salesOrderReference,
+    contractReference: inv.contractReference, projectReference: inv.projectReference, notes: inv.notes, paymentTerms: inv.paymentTerms, accountingCost: inv.accountingCost,
+    period: inv.period, billingReferences: inv.billingReferences, despatchReference: inv.despatchReference, receiptReference: inv.receiptReference,
+    seller: inv.seller, buyer: inv.buyer, delivery: inv.delivery,
+    paymentMeans: { code: pm.code, text: pm.text, paymentId: pm.paymentId, iban: acct.id, accountName: acct.name, bic: acct.bic },
+    allowanceCharges: inv.allowanceCharges.map((a) => ({ ...a })), prepaid: inv.totals.prepaid, rounding: inv.totals.rounding, exemptions,
+    attachments: inv.attachments,
+    lines: inv.lines.map((l) => ({ ...l, allowanceCharges: l.allowanceCharges.map((a) => ({ ...a })) })),
+  };
+}

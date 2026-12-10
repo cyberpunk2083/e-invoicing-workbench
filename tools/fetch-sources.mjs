@@ -1,11 +1,12 @@
 // Downloads the official upstream artefacts used by the build (development time
 // only – the finished application never accesses the network).
+// The exact upstream commits are pinned in sources.json.
 //
 //   vendor/peppol-bis-invoice-3/   OpenPeppol BIS Billing 3.0 (rules, unit tests)
 //   vendor/eInvoicing-EN16931/     CEN/TC 434 validation artefacts (EUPL-1.2)
 //   vendor/ubl-2.1/                OASIS UBL 2.1 XSD
 //
-// Then copies the rule files into schematron/ and schemas/.
+// Then copies the rule files, schemas and examples into schematron/, schemas/ and samples/.
 // Requires Node 18+ (global fetch) and the system "tar" command.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,14 +15,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const vendor = path.join(root, 'vendor');
+const sources = JSON.parse(fs.readFileSync(path.join(root, 'sources.json'), 'utf8'));
 fs.mkdirSync(vendor, { recursive: true });
-
-const REPOS = [
-  { name: 'peppol-bis-invoice-3', url: 'https://codeload.github.com/OpenPEPPOL/peppol-bis-invoice-3/tar.gz/refs/heads/master' },
-  { name: 'eInvoicing-EN16931', url: 'https://codeload.github.com/ConnectingEurope/eInvoicing-EN16931/tar.gz/refs/heads/master' },
-];
-const UBL = 'https://docs.oasis-open.org/ubl/os-UBL-2.1/xsd/';
-const UBL_FILES = ['common/UBL-CommonAggregateComponents-2.1.xsd', 'common/UBL-CommonBasicComponents-2.1.xsd', 'maindoc/UBL-Invoice-2.1.xsd', 'maindoc/UBL-CreditNote-2.1.xsd'];
 
 async function get(url) {
   const r = await fetch(url);
@@ -29,29 +24,34 @@ async function get(url) {
   return Buffer.from(await r.arrayBuffer());
 }
 
-for (const repo of REPOS) {
+for (const repo of sources.repos) {
   const dir = path.join(vendor, repo.name);
   const tgz = path.join(vendor, `${repo.name}.tar.gz`);
-  console.log(`Downloading ${repo.name} …`);
-  fs.writeFileSync(tgz, await get(repo.url));
+  console.log(`Downloading ${repo.github} ${repo.version} (${repo.commit.slice(0, 10)}) …`);
+  fs.writeFileSync(tgz, await get(`https://codeload.github.com/${repo.github}/tar.gz/${repo.commit}`));
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   // relative paths: GNU tar would read "C:\..." as a remote host
   execFileSync('tar', ['-xzf', path.basename(tgz), '-C', repo.name, '--strip-components=1'], { cwd: vendor });
   fs.rmSync(tgz);
+  fs.writeFileSync(path.join(dir, '.source-commit'), repo.commit);
 }
 fs.mkdirSync(path.join(vendor, 'ubl-2.1'), { recursive: true });
-for (const f of UBL_FILES) {
+for (const f of sources.ubl.files) {
   console.log(`Downloading UBL ${path.basename(f)} …`);
-  fs.writeFileSync(path.join(vendor, 'ubl-2.1', path.basename(f)), await get(UBL + f));
+  fs.writeFileSync(path.join(vendor, 'ubl-2.1', path.basename(f)), await get(sources.ubl.base + f));
 }
 
 const copy = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); console.log(`  ${path.relative(root, to)}`); };
 console.log('Copying artefacts:');
-copy(path.join(vendor, 'peppol-bis-invoice-3/rules/sch/CEN-EN16931-UBL.sch'), path.join(root, 'schematron/cen/CEN-EN16931-UBL.sch'));
-copy(path.join(vendor, 'peppol-bis-invoice-3/rules/sch/PEPPOL-EN16931-UBL.sch'), path.join(root, 'schematron/peppol/PEPPOL-EN16931-UBL.sch'));
-for (const f of UBL_FILES) copy(path.join(vendor, 'ubl-2.1', path.basename(f)), path.join(root, 'schemas', path.basename(f)));
-for (const f of fs.readdirSync(path.join(vendor, 'eInvoicing-EN16931/ubl/examples')).filter((x) => /^ubl-tc434-.*\.xml$/.test(x))) {
-  copy(path.join(vendor, 'eInvoicing-EN16931/ubl/examples', f), path.join(root, 'samples', f));
+for (const repo of sources.repos) {
+  for (const [from, to] of Object.entries(repo.files || {})) copy(path.join(vendor, repo.name, from), path.join(root, to));
+  for (const d of repo.dirs || []) {
+    const re = new RegExp(d.match);
+    for (const f of fs.readdirSync(path.join(vendor, repo.name, d.from)).filter((x) => re.test(x))) {
+      copy(path.join(vendor, repo.name, d.from, f), path.join(root, d.to, f));
+    }
+  }
 }
+for (const f of sources.ubl.files) copy(path.join(vendor, 'ubl-2.1', path.basename(f)), path.join(root, 'schemas', path.basename(f)));
 console.log('Done. Next: npm run build-data && npm run conformance && npm run build');

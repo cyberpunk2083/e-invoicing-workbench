@@ -1,0 +1,46 @@
+# Weekly check for new versions of the official CEN and Peppol rule artefacts.
+# When something changed upstream, an issue labelled "rule-update" is opened
+# (or its description refreshed) with the details and the upgrade steps.
+name: Rule update check
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'   # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # the rule files are compared with the copies the build would embed
+      - run: npm ci
+      - run: npm run fetch-sources
+
+      - id: check
+        name: Compare pinned artefacts with upstream
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/check-updates.mjs --report update-report.md
+
+      - name: Open or update the issue
+        if: steps.check.outputs.updates == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create rule-update --color 1f5fbf --description "New upstream rule artefacts" --force
+          existing=$(gh issue list --label rule-update --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body-file update-report.md
+          else
+            gh issue create --title "New official rule versions available" --label rule-update --body-file update-report.md
+          fi

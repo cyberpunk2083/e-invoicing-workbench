@@ -5,6 +5,7 @@ import {
   XPathError, XStr, XDbl, XDate, Dec, isNode, isNumeric, atomize, toStr, toDouble, cast, castable,
   valueCompare, generalCompare, ebv, sortDocOrder, docOrder, parentOf, attributesOf, localNameOf, typeName,
   ELEMENT, ATTRIBUTE, TEXT, CDATA, PI, COMMENT, DOCUMENT,
+  untypedToDouble,
 } from './types.js';
 import { BUILTINS } from './functions.js';
 
@@ -130,7 +131,7 @@ function compileNode(n, env) {
         const a = atomize(e(c));
         if (!a.length) return [];
         let v = a[0];
-        if (v instanceof XStr && v.untyped) v = new XDbl(toDouble(v));
+        if (v instanceof XStr && v.untyped) v = untypedToDouble(v);
         if (!n.neg) return [v];
         if (v instanceof Dec) return [v.neg()];
         if (v instanceof XDbl) return [new XDbl(-v.v)];
@@ -256,8 +257,8 @@ function instanceOf(seq, st) {
 }
 
 function arith(op, a, b) {
-  if (a instanceof XStr && a.untyped) a = new XDbl(toDouble(a));
-  if (b instanceof XStr && b.untyped) b = new XDbl(toDouble(b));
+  if (a instanceof XStr && a.untyped) a = untypedToDouble(a);
+  if (b instanceof XStr && b.untyped) b = untypedToDouble(b);
   if (!isNumeric(a) || !isNumeric(b)) throw new XPathError('XPTY0004', `Arithmetic on non-numeric values (${typeName(a)} ${op} ${typeName(b)})`);
   if (a instanceof Dec && b instanceof Dec) {
     switch (op) {
@@ -281,13 +282,29 @@ function arith(op, a, b) {
   throw new XPathError('XPST0003', `Unknown operator ${op}`);
 }
 
+// XSLT match patterns (Schematron rule contexts): a dynamic error while testing
+// a node is a recoverable error whose recovery is "the pattern does not match"
+// (XSLT 2.0 §5.5.3), which is what Saxon does. evaluatePattern() switches this on;
+// the error is caught at the outermost predicate, so that node is simply skipped.
+let patternMode = 0, predDepth = 0;
+export function evaluatePattern(fn) {
+  const saved = predDepth;
+  patternMode++; predDepth = 0;
+  try { return fn(); } finally { patternMode--; predDepth = saved; }
+}
+function evalPredicate(p, ctx) {
+  if (!patternMode || predDepth > 0) return p(ctx);
+  predDepth++;
+  try { return p(ctx); } catch (e) { if (e instanceof XPathError) return [false]; throw e; } finally { predDepth--; }
+}
+
 function applyPredicates(seq, preds, c) {
   let cur = seq;
   for (const p of preds) {
     const size = cur.length;
     const out = [];
     for (let i = 0; i < size; i++) {
-      const r = p({ item: cur[i], pos: i + 1, size, vars: c.vars, env: c.env });
+      const r = evalPredicate(p, { item: cur[i], pos: i + 1, size, vars: c.vars, env: c.env });
       if (r.length === 1 && isNumeric(r[0])) {
         if (toDouble(r[0]) === i + 1) out.push(cur[i]);
       } else if (ebv(r)) out.push(cur[i]);

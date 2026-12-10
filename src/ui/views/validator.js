@@ -11,7 +11,9 @@ export default {
     let selected = null;
     const draw = () => {
       const c = app.current;
-      if (!c) { mount(main, pageHead('Invoice Validator', 'XML · UBL 2.1 schema · EN 16931 · Peppol BIS 3.0'), needDocument(app, 'Load a document to validate it.')); return; }
+      // keep typing in the filter box after the re-render it triggers
+      const refocus = !!document.activeElement?.matches?.('input.search') && main.contains(document.activeElement);
+      if (!c) { mount(main, pageHead('Invoice Validator', 'XML · UBL 2.1 / CII schema · EN 16931 · Peppol BIS 3.0'), needDocument(app, 'Load a document to validate it.')); return; }
       let r = app.report;
       if (!r) r = app.validate();
       const sets = app.registry.list();
@@ -65,7 +67,7 @@ export default {
         r.layers.map((l) => h('option', { value: l.id, selected: filter.layer === l.id }, l.name)));
 
       const name = c.name.replace(/\.xml$/i, '');
-      mount(main, pageHead('Invoice Validator', `${c.name} — XML well-formedness, UBL 2.1 structure and Schematron business rules`, [
+      mount(main, pageHead('Invoice Validator', `${c.name} — XML well-formedness, ${c.type?.syntax === 'CII' ? 'CII D16B' : 'UBL 2.1'} structure and Schematron business rules`, [
         h('button.btn', { onclick: () => copyText(textReport(r, c.name), 'Report copied') }, 'Copy report'),
         h('button.btn', { onclick: () => download(`${name}-report.svrl.xml`, reportToSvrl(r, c.name)) }, 'Export SVRL'),
         h('button.btn', { onclick: () => download(`${name}-report.csv`, reportToCsv(r), 'text/csv') }, 'Export CSV'),
@@ -91,7 +93,7 @@ function detail(i, app, revealInTree) {
     h('div', h('strong', 'Location: '), h('span.mono', i.location || '—'), ' ',
       i.location ? h('button.btn.sm', { onclick: (e) => { e.stopPropagation(); copyText(i.location, 'XPath copied'); } }, 'Copy XPath') : null, ' ',
       i.node ? h('button.btn.sm', { onclick: (e) => { e.stopPropagation(); revealInTree(); } }, 'Show in tree') : null, ' ',
-      i.id && i.layer !== 'UBL-XSD' && i.layer !== 'XML' ? h('button.btn.sm', { onclick: (e) => { e.stopPropagation(); app.navigate('rules', { rule: i.id }); } }, 'Open in Rule Explorer') : null),
+      i.id && !/-XSD$/.test(i.layer) && i.layer !== 'XML' ? h('button.btn.sm', { onclick: (e) => { e.stopPropagation(); app.navigate('rules', { rule: i.id }); } }, 'Open in Rule Explorer') : null),
     i.context ? h('div', h('strong', 'Rule context: '), h('code', i.context)) : null,
     i.test ? h('div', h('strong', 'Test: '), h('pre.mono', i.test)) : null,
     ex ? h('div', { style: { marginTop: '6px' } }, h('strong', 'How to fix: '), ex) : null);

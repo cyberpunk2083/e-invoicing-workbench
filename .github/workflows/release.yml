@@ -1,0 +1,92 @@
+# Publishing a version: push a tag such as v1.1.0
+#
+#   git tag v1.1.0 && git push origin v1.1.0
+#
+# This builds and tests the application, creates the GitHub Release with the
+# HTML file attached, and deploys the same file to GitHub Pages.
+# "Run workflow" (manual) only rebuilds and redeploys GitHub Pages.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check that the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          want="v$(node -p "require('./package.json').version")"
+          if [ "$want" != "$GITHUB_REF_NAME" ]; then echo "Tag $GITHUB_REF_NAME does not match package.json version $want"; exit 1; fi
+
+      - run: npm ci
+      - run: npm run fetch-sources
+      - run: npm test
+      - run: npm run conformance
+      - run: npm run build
+      - run: npm run smoke
+
+      - name: Prepare GitHub Pages site
+        run: |
+          mkdir -p site
+          cp dist/e-invoicing-workbench.html site/index.html
+          cp dist/e-invoicing-workbench.html site/e-invoicing-workbench.html
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e-invoicing-workbench
+          path: dist/e-invoicing-workbench.html
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: e-invoicing-workbench
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" e-invoicing-workbench.html \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "E-Invoicing Workbench ${GITHUB_REF_NAME#v}" \
+            --generate-notes
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5

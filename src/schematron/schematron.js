@@ -3,7 +3,7 @@
 // engine and executes it against an XML DOM, producing SVRL-like results.
 // Also interprets XSLT 2.0 <xsl:function> definitions used by Peppol rules
 // (param / variable / sequence / choose / when / otherwise / if).
-import { XPathEnv } from '../xpath2/evaluator.js';
+import { XPathEnv, evaluatePattern } from '../xpath2/evaluator.js';
 import { parse } from '../xpath2/parser.js';
 import { atomize, cast, isNode, ebv, toStr, XStr, sortDocOrder, attributesOf, localNameOf, docOrder } from '../xpath2/types.js';
 import { nodePath } from '../core/xml.js';
@@ -122,7 +122,7 @@ function compileContext(context, env) {
   return (doc, vars = {}) => {
     const out = [];
     for (const f of compiled) {
-      const r = f({ item: doc, pos: 1, size: 1, vars, env });
+      const r = evaluatePattern(() => f({ item: doc, pos: 1, size: 1, vars, env }));
       for (const x of r) if (isNode(x)) out.push(x);
     }
     return sortDocOrder(out);

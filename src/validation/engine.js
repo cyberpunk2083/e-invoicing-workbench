@@ -1,14 +1,16 @@
 // Validation pipeline:
 //   1. XML well-formedness           (layer XML)
-//   2. UBL 2.1 structure / datatypes (layer UBL-XSD, from the OASIS schemas)
-//   3. Schematron rule sets          (EN 16931 CEN rules, Peppol BIS rules, user rules)
+//   2. Schema structure / datatypes  (layer UBL-XSD from the OASIS UBL 2.1 schemas,
+//                                     or CII-XSD from the UN/CEFACT CII D16B schemas)
+//   3. Schematron rule sets          (EN 16931 CEN rules, Peppol BIS rules, user rules);
+//      a rule set with a `syntax` ('UBL' | 'CII') only runs on documents of that syntax.
 import { parseXml, XmlParseError, detectDocumentType, unwrapSbdh, lineOf } from '../core/xml.js';
-import { validateStructure } from './structure.js';
+import { validateStructure, validateCiiStructure } from './structure.js';
 import { compileSchematron, runSchematron, ruleCatalogue } from '../schematron/schematron.js';
 
 export class RuleSetRegistry {
   constructor() { this.sets = new Map(); }
-  /** @param {{id, name, description?, text, builtin?, appliesTo?: (docType)=>boolean}} def */
+  /** @param {{id, name, description?, text, builtin?, syntax?: 'UBL'|'CII', appliesTo?: (customization)=>boolean}} def */
   add(def) {
     this.sets.set(def.id, { enabled: true, ...def, compiled: null, compileError: null });
     return this;
@@ -36,9 +38,10 @@ export class RuleSetRegistry {
 /**
  * Validate an XML text.
  * @param {string} text
- * @param {{registry: RuleSetRegistry, structure: object, ruleSets?: string[]}} opts
+ * @param {{registry: RuleSetRegistry, structure?: object, ciiStructure?: object, ruleSets?: string[], autoSelect?: boolean}} opts
+ *   structure: data/ubl-structure.json, ciiStructure: data/cii-structure.json
  */
-export function validateXml(text, { registry, structure, ruleSets, autoSelect = true } = {}) {
+export function validateXml(text, { registry, structure, ciiStructure, ruleSets, autoSelect = true } = {}) {
   const t0 = now();
   const report = {
     ok: false, documentType: null, issues: [], layers: [], counts: { fatal: 0, warning: 0, information: 0 },
@@ -59,19 +62,26 @@ export function validateXml(text, { registry, structure, ruleSets, autoSelect = 
   report.doc = doc;
   report.documentType = detectDocumentType(doc);
 
-  if (report.documentType.syntax !== 'UBL') {
-    report.issues.push({ layer: 'XML', id: 'DOC-TYPE', flag: 'fatal', message: `Unsupported document: ${report.documentType.label}. The validator supports UBL 2.1 Invoice and CreditNote.`, location: '/', line: 1 });
+  const syntax = report.documentType.syntax;
+  if (syntax !== 'UBL' && syntax !== 'CII') {
+    report.issues.push({ layer: 'XML', id: 'DOC-TYPE', flag: 'fatal', message: `Unsupported document: ${report.documentType.label}. The validator supports UBL 2.1 Invoice / CreditNote and UN/CEFACT CII.`, location: '/', line: 1 });
     finish(report, t0);
     return report;
   }
 
-  if (structure) {
+  if (syntax === 'UBL' && structure) {
     const s = validateStructure(doc, structure);
     report.issues.push(...s);
     report.layers.push({ id: 'UBL-XSD', name: 'UBL 2.1 schema structure (OASIS XSD)', status: s.some((x) => x.flag === 'fatal') ? 'failed' : 'passed', count: s.length });
   }
+  if (syntax === 'CII' && ciiStructure) {
+    const s = validateCiiStructure(doc, ciiStructure);
+    report.issues.push(...s);
+    report.layers.push({ id: 'CII-XSD', name: 'CII D16B schema structure (UN/CEFACT XSD)', status: s.some((x) => x.flag === 'fatal') ? 'failed' : 'passed', count: s.length });
+  }
 
-  const sets = (ruleSets || registry.list().filter((r) => r.enabled).map((r) => r.id)).map((id) => registry.get(id)).filter(Boolean);
+  const sets = (ruleSets || registry.list().filter((r) => r.enabled).map((r) => r.id)).map((id) => registry.get(id))
+    .filter((set) => set && (!set.syntax || set.syntax === syntax));
   const customization = customizationOf(doc);
   for (const set of sets) {
     if (autoSelect && !ruleSets && set.appliesTo && !set.appliesTo(customization)) {
@@ -98,10 +108,20 @@ export function validateXml(text, { registry, structure, ruleSets, autoSelect = 
   return report;
 }
 
-/** cbc:CustomizationID (BT-24) of the document root, or ''. */
+/** Specification identifier (BT-24) of a UBL or CII document, or ''. */
 export function customizationOf(doc) {
-  for (let c = doc.documentElement.firstChild; c; c = c.nextSibling) {
-    if (c.nodeType === 1 && c.localName === 'CustomizationID') return (c.textContent || '').trim();
+  const root = doc.documentElement;
+  for (let c = root.firstChild; c; c = c.nextSibling) {
+    if (c.nodeType !== 1) continue;
+    if (c.localName === 'CustomizationID') return (c.textContent || '').trim();
+    if (c.localName === 'ExchangedDocumentContext') {
+      for (let g = c.firstChild; g; g = g.nextSibling) {
+        if (g.nodeType === 1 && g.localName === 'GuidelineSpecifiedDocumentContextParameter') {
+          for (let i = g.firstChild; i; i = i.nextSibling) if (i.nodeType === 1 && i.localName === 'ID') return (i.textContent || '').trim();
+        }
+      }
+      return '';
+    }
   }
   return '';
 }

@@ -3,13 +3,15 @@ import { h, mount, toast, readFile, dropZone } from './dom.js';
 import { parseXml, detectDocumentType, unwrapSbdh, XmlParseError } from '../core/xml.js';
 import { validateXml } from '../validation/engine.js';
 import { parseInvoice } from '../invoice/parser.js';
+import { parseCiiInvoice } from '../invoice/cii-parser.js';
 
 const SETTINGS_KEY = 'eiw.settings.v1';
 const USER_RULES_KEY = 'eiw.userRules.v1';
 const RECENT_KEY = 'eiw.recent.v1';
 
 export class App {
-  constructor({ views, registry, structure, buildInfo, samples = [] }) {
+  constructor({ views, registry, structure, ciiStructure, buildInfo, samples = [] }) {
+    this.ciiStructure = ciiStructure;
     this.samples = samples;
     this.views = views;
     this.registry = registry;
@@ -37,15 +39,15 @@ export class App {
     try {
       cur.dom = unwrapSbdh(parseXml(text));
       cur.type = detectDocumentType(cur.dom);
-      if (cur.type.syntax === 'UBL') {
-        try { cur.invoice = parseInvoice(cur.dom); } catch (e) { cur.error = `Could not read invoice model: ${e.message}`; }
+      if (cur.type.syntax === 'UBL' || cur.type.syntax === 'CII') {
+        try { cur.invoice = cur.type.syntax === 'CII' ? parseCiiInvoice(cur.dom) : parseInvoice(cur.dom); } catch (e) { cur.error = `Could not read invoice model: ${e.message}`; }
       }
     } catch (e) {
       cur.error = e instanceof XmlParseError ? `Not well-formed XML${e.line ? ` (line ${e.line})` : ''}: ${e.message}` : e.message;
     }
     this.current = cur;
     this.report = null;
-    if ((validate ?? this.settings.autoValidate) && cur.type?.syntax === 'UBL') this.validate();
+    if ((validate ?? this.settings.autoValidate) && (cur.type?.syntax === 'UBL' || cur.type?.syntax === 'CII')) this.validate();
     addRecent(name, cur.type?.label || 'XML');
     if (this.settings.rememberDocument) save('eiw.lastDoc.v1', { text, name });
     this.emit();
@@ -54,7 +56,7 @@ export class App {
 
   validate(ruleSets) {
     if (!this.current) return null;
-    this.report = validateXml(this.current.text, { registry: this.registry, structure: this.structure, ruleSets, autoSelect: this.settings.autoSelectRules });
+    this.report = validateXml(this.current.text, { registry: this.registry, structure: this.structure, ciiStructure: this.ciiStructure, ruleSets, autoSelect: this.settings.autoSelectRules });
     this.emit();
     return this.report;
   }
@@ -116,7 +118,14 @@ export class App {
     window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { depth++; document.body.classList.add('dragging'); } });
     window.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) document.body.classList.remove('dragging'); });
     window.addEventListener('dragover', (e) => e.preventDefault());
-    window.addEventListener('drop', (e) => { e.preventDefault(); depth = 0; document.body.classList.remove('dragging'); const f = e.dataTransfer?.files?.[0]; if (f) this.loadFile(f); });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault(); depth = 0; document.body.classList.remove('dragging');
+      const files = [...(e.dataTransfer?.files || [])];
+      if (!files.length) return;
+      // several files or a ZIP archive → batch validation; one XML file → open it
+      if (files.length > 1 || /\.zip$/i.test(files[0].name)) this.navigate('batch', { files });
+      else this.loadFile(files[0]);
+    });
     // paste XML anywhere (outside inputs)
     window.addEventListener('paste', (e) => {
       if (e.target.closest && e.target.closest('input, textarea, [contenteditable]')) return;
@@ -127,7 +136,46 @@ export class App {
     window.addEventListener('hashchange', () => this.render());
     if (this.settings.rememberDocument) { const d = load('eiw.lastDoc.v1', null); if (d) this.setDocument(d.text, d.name, { validate: false }); }
     this.updateChip();
+    if (location.hash === '#selftest') { this.selfTest(); return; }
     this.render();
+  }
+
+  /**
+   * Smoke test (open the file with #selftest): renders every view with no document
+   * and with every embedded sample, and writes the result into <pre id="eiw-selftest">.
+   * Used by tools/smoke.mjs (headless Chrome) in CI.
+   */
+  async selfTest() {
+    const failures = [];
+    let checks = 0;
+    const onError = (e) => failures.push(`uncaught: ${e.message || e.reason}`);
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onError);
+    const savedSettings = JSON.stringify(this.settings);
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const docs = [null, ...this.samples];
+    for (const s of docs) {
+      if (s) this.setDocument(s.text, s.name, { validate: true });
+      for (const v of this.views) {
+        checks++;
+        try {
+          if (this.unsub) { this.unsub(); this.unsub = null; }
+          const cleanup = v.render(this.main, this, {});
+          if (typeof cleanup === 'function') this.unsub = cleanup;
+          await tick();
+          if (!this.main.textContent.trim()) failures.push(`${s?.name || 'no document'} / ${v.id}: empty view`);
+        } catch (e) {
+          failures.push(`${s?.name || 'no document'} / ${v.id}: ${e && e.message}`);
+        }
+      }
+    }
+    window.removeEventListener('error', onError);
+    window.removeEventListener('unhandledrejection', onError);
+    this.settings = JSON.parse(savedSettings);
+    const ok = failures.length === 0;
+    const pre = h('pre', { id: 'eiw-selftest' }, `${ok ? 'SELFTEST PASS' : 'SELFTEST FAIL'}: ${checks} view renders, ${this.samples.length} samples\n${failures.join('\n')}`);
+    document.body.appendChild(pre);
+    document.title = ok ? 'SELFTEST PASS' : 'SELFTEST FAIL';
   }
 
   render() {
@@ -155,7 +203,7 @@ export class App {
     const done = (text, name) => { this.setDocument(text, name); toast(`Loaded ${name}`); after ? after() : this.render(); };
     const paste = h('textarea', { rows: 4, placeholder: '…or paste XML here and press "Load pasted XML"' });
     return h('div',
-      dropZone('Open a UBL Invoice / CreditNote', done),
+      dropZone('Open a UBL or CII invoice', done),
       h('div.toolbar', { style: { marginTop: '10px' } },
         h('button.btn.sm', { onclick: () => paste.value.trim() && done(paste.value, 'pasted.xml') }, 'Load pasted XML'),
         h('span.muted.small', 'Samples:'),
@@ -178,7 +226,7 @@ export function pageHead(title, sub, actions = []) {
 }
 
 /** Standard "no document" prompt with a drop zone and sample loader. */
-export function needDocument(app, message = 'Load a UBL Invoice or CreditNote to start.') {
+export function needDocument(app, message = 'Load a UBL Invoice / CreditNote or a CII invoice to start.') {
   return h('div.card', h('div.card-b',
     h('p.muted', message),
     h('div', { style: { margin: '10px 0' } }, app.samplesPicker()),

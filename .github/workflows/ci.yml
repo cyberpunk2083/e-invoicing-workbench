@@ -1,0 +1,53 @@
+# Runs on every push and pull request: downloads the pinned official artefacts,
+# checks that the generated data is current, runs the unit tests and the official
+# conformance suites, and builds the single-file application.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install development tools
+        run: npm ci
+
+      - name: Download official artefacts (pinned in sources.json)
+        run: npm run fetch-sources
+
+      - name: Check that generated data matches the artefacts
+        run: |
+          npm run build-data
+          git diff --exit-code -- data/ubl-structure.json data/cii-structure.json data/codelists-cen.json schematron/cen samples schemas
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Official conformance suites (CEN + Peppol, UBL + CII)
+        run: npm run conformance
+
+      - name: Build single-file application
+        run: npm run build
+
+      - name: Smoke test in headless Chrome, offline (every view with every sample)
+        run: npm run smoke
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e-invoicing-workbench
+          path: dist/e-invoicing-workbench.html
+          retention-days: 14

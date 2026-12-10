@@ -1,0 +1,49 @@
+{
+  "$comment": "Upstream artefacts used by tools/fetch-sources.mjs, pinned to exact commits so builds are reproducible. tools/check-updates.mjs reports newer upstream versions; to upgrade, change 'commit' (and 'version'), then run fetch-sources, build-data, conformance and test.",
+  "repos": [
+    {
+      "name": "peppol-bis-invoice-3",
+      "github": "OpenPEPPOL/peppol-bis-invoice-3",
+      "version": "3.1.0",
+      "commit": "35f81dfd97a01043af84e4c546686fd6ff824877",
+      "files": {
+        "rules/sch/CEN-EN16931-UBL.sch": "schematron/cen/CEN-EN16931-UBL.sch",
+        "rules/sch/PEPPOL-EN16931-UBL.sch": "schematron/peppol/PEPPOL-EN16931-UBL.sch",
+        "rules/sch/CEN-EN16931-CII.sch": "schematron/cen/CEN-EN16931-CII.sch",
+        "rules/sch/PEPPOL-EN16931-CII.sch": "schematron/peppol/PEPPOL-EN16931-CII.sch"
+      }
+    },
+    {
+      "name": "eInvoicing-EN16931",
+      "github": "ConnectingEurope/eInvoicing-EN16931",
+      "version": "validation-1.3.17",
+      "commit": "b17b2695e5e3e021945c38658326b78a76f80f84",
+      "dirs": [
+        {
+          "from": "ubl/examples",
+          "to": "samples",
+          "match": "^ubl-tc434-.*\\.xml$"
+        },
+        {
+          "from": "cii/examples",
+          "to": "samples/cii",
+          "match": "^CII_.*\\.xml$"
+        },
+        {
+          "from": "cii/schema/D16B SCRDM (Subset)/uncoupled clm/CII/uncefact/data/standard",
+          "to": "schemas/cii",
+          "match": "\\.xsd$"
+        }
+      ]
+    }
+  ],
+  "ubl": {
+    "base": "https://docs.oasis-open.org/ubl/os-UBL-2.1/xsd/",
+    "files": [
+      "common/UBL-CommonAggregateComponents-2.1.xsd",
+      "common/UBL-CommonBasicComponents-2.1.xsd",
+      "maindoc/UBL-Invoice-2.1.xsd",
+      "maindoc/UBL-CreditNote-2.1.xsd"
+    ]
+  }
+}

@@ -99,3 +99,81 @@ for (const a of els(schDoc, 'http://purl.oclc.org/dsdl/schematron', 'assert')) {
 }
 fs.writeFileSync('data/codelists-cen.json', JSON.stringify(lists));
 console.log(`codelists-cen.json: ${lists.length} code-list rules, ${lists.reduce((s, l) => s + l.codes.length, 0)} codes`);
+
+// ---- UN/CEFACT CII D16B structure (uncoupled code lists) ----
+// Generic content model: every complex type is either a sequence/choice of
+// child elements or a "leaf" with a simple base type and attributes.
+{
+  const CII_FILES = {
+    rsm: 'schemas/cii/CrossIndustryInvoice_100pD16B.xsd',
+    ram: 'schemas/cii/CrossIndustryInvoice_ReusableAggregateBusinessInformationEntity_100pD16B.xsd',
+    udt: 'schemas/cii/CrossIndustryInvoice_UnqualifiedDataType_100pD16B.xsd',
+    qdt: 'schemas/cii/CrossIndustryInvoice_QualifiedDataType_100pD16B.xsd',
+  };
+  const simple = {}; // 'qdt:FooContentType' -> 'token'
+  const ctypes = {}; // 'ram:FooType' -> model
+  const docs = Object.fromEntries(Object.entries(CII_FILES).map(([p, f]) => [p, parse(f)]));
+  const q = (prefix, ref) => (ref.includes(':') ? ref : `${prefix}:${ref}`);
+  for (const [p, d] of Object.entries(docs)) {
+    for (const st of kidEls(d.documentElement).filter((x) => x.localName === 'simpleType')) {
+      const r = els(st, XSD, 'restriction')[0];
+      simple[`${p}:${st.getAttribute('name')}`] = r ? r.getAttribute('base') : 'xsd:string';
+    }
+  }
+  const baseKind = (b) => {
+    for (let i = 0; i < 10 && b && !b.startsWith('xsd:'); i++) b = simple[b];
+    return (b || 'xsd:string').replace('xsd:', '');
+  };
+  function model(p, ct, name) {
+    const kids = kidEls(ct);
+    const group = kids.find((x) => x.localName === 'sequence' || x.localName === 'choice');
+    if (group) {
+      const items = kidEls(group).filter((x) => x.localName === 'element').map((x) => {
+        const max = x.getAttribute('maxOccurs') || '1';
+        const n = x.getAttribute('name');
+        let t = x.getAttribute('type');
+        if (!t) { // anonymous type
+          const inner = kidEls(x).find((c) => c.localName === 'complexType');
+          t = `${name}/${n}`;
+          if (inner) ctypes[t] = model(p, inner, t);
+          else ctypes[t] = { k: 'leaf', b: 'string', a: {} };
+        } else if (t.startsWith('xsd:')) {
+          const leaf = `xsd:${t.slice(4)}`;
+          ctypes[leaf] = { k: 'leaf', b: t.slice(4), a: {} };
+          t = leaf;
+        }
+        return { n: `${p}:${n}`, t, min: +(x.getAttribute('minOccurs') || 1), max: max === 'unbounded' ? -1 : +max };
+      });
+      return { k: group.localName === 'choice' ? 'choice' : 'seq', c: items };
+    }
+    const sc = kids.find((x) => x.localName === 'simpleContent');
+    const ext = sc && kidEls(sc).find((x) => x.localName === 'extension' || x.localName === 'restriction');
+    const a = {};
+    if (ext) {
+      for (const at of kidEls(ext).filter((x) => x.localName === 'attribute')) {
+        const o = {};
+        if (at.getAttribute('fixed')) o.fixed = at.getAttribute('fixed');
+        if (at.getAttribute('use') === 'required') o.req = 1;
+        a[at.getAttribute('name')] = o;
+      }
+    }
+    return { k: 'leaf', b: ext ? baseKind(q(p, ext.getAttribute('base'))) : 'string', a };
+  }
+  for (const [p, d] of Object.entries(docs)) {
+    for (const ct of kidEls(d.documentElement).filter((x) => x.localName === 'complexType')) {
+      const name = `${p}:${ct.getAttribute('name')}`;
+      ctypes[name] = model(p, ct, name);
+    }
+  }
+  // keep reachable types only
+  const reach = new Set();
+  const visit = (t) => { if (!t || reach.has(t) || !ctypes[t]) return; reach.add(t); for (const c of ctypes[t].c || []) visit(c.t); };
+  visit('rsm:CrossIndustryInvoiceType');
+  const out = {};
+  for (const t of reach) out[t] = ctypes[t];
+  const missing = [...reach].flatMap((t) => (ctypes[t].c || []).filter((c) => !ctypes[c.t]).map((c) => c.t));
+  if (missing.length) throw new Error(`CII structure: unresolved types ${[...new Set(missing)].join(', ')}`);
+  const cii = { version: 'UN/CEFACT CII D16B (SCRDM subset, uncoupled code lists)', root: { n: 'rsm:CrossIndustryInvoice', t: 'rsm:CrossIndustryInvoiceType' }, types: out };
+  fs.writeFileSync('data/cii-structure.json', JSON.stringify(cii));
+  console.log(`cii-structure.json: ${reach.size} types, ${(fs.statSync('data/cii-structure.json').size / 1024).toFixed(0)} KiB`);
+}

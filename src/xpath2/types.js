@@ -262,6 +262,14 @@ export function valueCompare(op, a, b) {
 }
 
 const GEN = { '=': 'eq', '!=': 'ne', '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge' };
+// untypedAtomic compared with a number is cast to xs:double; an invalid
+// lexical form is a dynamic error (FORG0001), exactly as in XPath 2.0 / Saxon.
+export function untypedToDouble(x) {
+  const v = toDouble(x);
+  if (Number.isNaN(v) && toStr(x).trim() !== 'NaN') throw new XPathError('FORG0001', `Cannot convert "${toStr(x).slice(0, 40)}" to xs:double for comparison`);
+  return new XDbl(v);
+}
+
 export function generalCompare(op, left, right) {
   const vop = GEN[op];
   const L = atomize(left), R = atomize(right);
@@ -269,12 +277,12 @@ export function generalCompare(op, left, right) {
     for (let b of R) {
       let x = a, y = b;
       if (x instanceof XStr && x.untyped) {
-        if (isNumeric(y)) x = new XDbl(toDouble(x));
+        if (isNumeric(y)) x = untypedToDouble(x);
         else if (y instanceof XStr) x = new XStr(x.v);
         else x = cast(x, typeName(y));
       }
       if (y instanceof XStr && y.untyped) {
-        if (isNumeric(x)) y = new XDbl(toDouble(y));
+        if (isNumeric(x)) y = untypedToDouble(y);
         else if (x instanceof XStr) y = new XStr(y.v);
         else y = cast(y, typeName(x));
       }

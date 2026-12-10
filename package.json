@@ -1,7 +1,7 @@
 {
   "name": "e-invoicing-workbench",
-  "version": "1.0.0",
-  "description": "Offline e-invoicing workbench: UBL/Peppol BIS viewer, EN 16931 Schematron validator, generator and reference tools in a single HTML file.",
+  "version": "1.1.0",
+  "description": "Offline e-invoicing workbench: UBL and CII viewer, EN 16931 / Peppol BIS Schematron validator, batch validation, generator and reference tools in a single HTML file.",
   "private": true,
   "type": "module",
   "license": "EUPL-1.2",
@@ -11,7 +11,9 @@
     "build": "node tools/build.mjs",
     "dev": "node tools/dev-server.mjs",
     "test": "node --test tests/",
-    "conformance": "node tools/conformance.mjs"
+    "conformance": "node tools/conformance.mjs",
+    "check-updates": "node tools/check-updates.mjs",
+    "smoke": "node tools/smoke.mjs"
   },
   "devDependencies": {
     "@xmldom/xmldom": "^0.9.12",

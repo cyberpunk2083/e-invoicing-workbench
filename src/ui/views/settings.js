@@ -43,6 +43,7 @@ export default {
         card('About, sources & licences', h('div.small',
           h('p', h('strong', 'E-Invoicing Workbench '), app.buildInfo?.version || 'dev', ` · built ${app.buildInfo?.date || ''}`),
           app.buildInfo?.conformance ? h('p', h('strong', 'Engine conformance: '), app.buildInfo.conformance) : null,
+          app.buildInfo?.sources?.length ? h('p', h('strong', 'Embedded rule versions: '), app.buildInfo.sources.map((r, i) => [i ? ' · ' : '', `${r.github} ${r.version} (${r.commit})`])) : null,
           h('pre', { style: { whiteSpace: 'pre-wrap', fontSize: '12px' } }, lic))));
     };
     draw();

@@ -38,7 +38,8 @@ export function parseXml(text, { DOMParserImpl } = {}) {
   }
   if (!errorMsg && doc) {
     const pe = doc.getElementsByTagName('parsererror')[0];
-    if (pe) errorMsg = pe.textContent;
+    // Chrome/Safari wrap the message in "This page contains the following errors: … Below is a rendering …"
+    if (pe) errorMsg = pe.textContent.replace(/^This page contains the following errors:\s*/i, '').replace(/Below is a rendering of the page up to the first error\.?\s*$/i, '').trim();
   }
   if (!errorMsg && (!doc || !doc.documentElement)) errorMsg = 'Document has no root element';
   if (errorMsg) {
@@ -181,7 +182,7 @@ export function detectDocumentType(doc) {
 export function unwrapSbdh(doc) {
   if (doc.documentElement.localName !== 'StandardBusinessDocument') return doc;
   for (const c of childElements(doc.documentElement)) {
-    if (c.localName === 'Invoice' || c.localName === 'CreditNote') {
+    if (c.localName === 'Invoice' || c.localName === 'CreditNote' || c.localName === 'CrossIndustryInvoice') {
       const xml = serialize(c);
       return parseXml(xml);
     }
