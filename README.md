@@ -89,6 +89,10 @@ http://127.0.0.1:5178 for testing. You can also open the HTML file directly.
   the app, creates the GitHub Release with the HTML file attached and deploys it to GitHub Pages.
 * **Rule update check** (`.github/workflows/update-check.yml`): every Monday, compares the pinned rule files with the
   latest upstream versions and opens an issue labelled `rule-update` when there is something new.
+* **Code scanning**: GitHub CodeQL (default setup) analyses the JavaScript and the workflows on every push and weekly;
+  findings appear under *Security → Code scanning*.
+* **Dependabot** (`.github/dependabot.yml`): security alerts and fixes for the build tools, plus a grouped monthly
+  update proposal for npm packages and GitHub Actions. CI tests each proposal before anything is merged.
 
 ### Upgrading the official rules
 

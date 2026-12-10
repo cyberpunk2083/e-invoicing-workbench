@@ -1,0 +1,22 @@
+# Dependabot: proposes updates for the build tools and the GitHub Actions used by the workflows.
+# Security updates arrive as soon as an advisory is published; routine version updates are grouped
+# into one pull request per ecosystem per month to keep the noise down. CI tests every proposal.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      build-tools:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
