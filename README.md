@@ -3,7 +3,7 @@
 An offline, single-file workbench for e-invoicing consultants, developers and EDI specialists working with
 **UBL 2.1**, **EN 16931** and **Peppol BIS Billing 3.0**.
 
-Open `e-invoicing-workbench.html` in any modern browser. There's nothing to install, no backend and no network access.
+Download `e-invoicing-workbench.html` from the [latest release](https://github.com/cyberpunk2083/e-invoicing-workbench/releases/latest) and open it in any modern browser. There's nothing to install, no backend and no network access.
 Invoices never leave your machine.
 
 ## What it does
@@ -81,6 +81,6 @@ http://127.0.0.1:5178 for testing. You can also open the HTML file directly.
 
 EUPL-1.2. See [`LICENSE`](LICENSE) and [`documentation/ATTRIBUTION.md`](documentation/ATTRIBUTION.md) for the embedded
 CEN (EUPL-1.2), OASIS and OpenPeppol artefacts and the open-source projects studied.
-The OpenPeppol rule file isn't stored in this repository. It's downloaded by `npm run fetch-sources`.
+The OpenPeppol rule file isn't stored in this repository. It's downloaded by `npm run fetch-sources`. The release HTML embeds it unmodified, with its OpenPeppol copyright notice.
 
 Architecture and engine design: [`documentation/ARCHITECTURE.md`](documentation/ARCHITECTURE.md).
