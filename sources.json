@@ -1,5 +1,5 @@
 {
-  "$comment": "Upstream artefacts used by tools/fetch-sources.mjs, pinned to exact commits so builds are reproducible. tools/check-updates.mjs reports newer upstream versions; to upgrade, change 'commit' (and 'version'), then run fetch-sources, build-data, conformance and test.",
+  "$comment": "Upstream artefacts used by tools/fetch-sources.mjs, pinned to exact commits so builds are reproducible. 'version' is the upstream release tag. 'files' are copied, 'assemble' joins a Schematron that is split with <include> into one file (dropping bundled CEN copies), 'asset' is a release ZIP extracted into vendor/<name>/release. tools/check-updates.mjs reports newer upstream versions; to upgrade, change 'commit' (and 'version', 'asset'), then run fetch-sources, build-data, conformance and test.",
   "repos": [
     {
       "name": "peppol-bis-invoice-3",
@@ -35,6 +35,83 @@
           "match": "\\.xsd$"
         }
       ]
+    },
+    {
+      "name": "xrechnung-schematron",
+      "github": "itplr-kosit/xrechnung-schematron",
+      "country": "DE",
+      "title": "XRechnung Schematron 2.6.0 (XRechnung 3.0.2)",
+      "version": "v2.6.0",
+      "commit": "217c6cbf8ac9a99d780cefb4f044b2c2778d4744",
+      "license": "Apache-2.0",
+      "asset": "https://github.com/itplr-kosit/xrechnung-schematron/releases/download/v2.6.0/xrechnung-3.0.2-schematron-2.6.0.zip",
+      "assemble": [
+        {
+          "from": "release/schematron/ubl/XRechnung-UBL-validation.sch",
+          "to": "schematron/national/XRechnung-UBL.sch"
+        },
+        {
+          "from": "release/schematron/cii/XRechnung-CII-validation.sch",
+          "to": "schematron/national/XRechnung-CII.sch"
+        }
+      ],
+      "files": {
+        "release/LICENSE": "documentation/licenses/xrechnung-schematron-LICENSE.txt"
+      }
+    },
+    {
+      "name": "xrechnung-testsuite",
+      "github": "itplr-kosit/xrechnung-testsuite",
+      "country": "DE",
+      "title": "XRechnung test suite 2026-08-31",
+      "version": "v2026-08-31",
+      "commit": "44c3905c69ca236aa3b94c04be1b7e9bd066ba03",
+      "license": "Apache-2.0",
+      "files": {
+        "src/test/business-cases/standard/01.01a-INVOICE_ubl.xml": "samples/national/XRechnung-01.01a-UBL.xml",
+        "src/test/business-cases/standard/01.01a-INVOICE_uncefact.xml": "samples/national/XRechnung-01.01a-CII.xml",
+        "LICENSE": "documentation/licenses/xrechnung-testsuite-LICENSE.txt"
+      }
+    },
+    {
+      "name": "nl-validation",
+      "github": "peppolautoriteit-nl/validation",
+      "country": "NL",
+      "title": "SI-UBL 2.0.3.13 / NLCIUS-CII 1.0.3.13",
+      "version": "2026-05-21",
+      "commit": "0561da39740b6e753ba3d3dd12b87c3df3bb562f",
+      "license": "MIT",
+      "assemble": [
+        {
+          "from": "schematron/si-ubl-2.0.sch",
+          "to": "schematron/national/NLCIUS-UBL.sch",
+          "exclude": "CenPC434/"
+        },
+        {
+          "from": "schematron/nlcius-cii-1.0.sch",
+          "to": "schematron/national/NLCIUS-CII.sch",
+          "exclude": "CenPC434/"
+        }
+      ],
+      "files": {
+        "LICENSE.txt": "documentation/licenses/nl-validation-LICENSE.txt"
+      }
+    },
+    {
+      "name": "france-rfe",
+      "github": "fnfempe/France_RFE",
+      "country": "FR",
+      "title": "FNFE-MPE French CTC rules 1.4.0.04 (XP Z12-012)",
+      "version": "v1.4.0.04",
+      "commit": "97ba0f3d4ef2abed5780e9490d5c3a2be832ab1d",
+      "license": "Apache-2.0 (repository); rule files state EUPL",
+      "files": {
+        "FNFE_RFE_INVOICE/UBL/EN16931/schematron/BR-FR-Flux2-Schematron-UBL.sch": "schematron/national/BR-FR-UBL.sch",
+        "FNFE_RFE_INVOICE/CII/EN16931/schematron/BR-FR-Flux2-Schematron-CII.sch": "schematron/national/BR-FR-CII.sch",
+        "FNFE_RFE_INVOICE/Z.example/TEST/UBL/EN16931/UC1_F202500003_00-INV_20250701_EN16931_UBL_Commentee.xml": "samples/national/FR-UC1-EN16931-UBL.xml",
+        "FNFE_RFE_INVOICE/Z.example/TEST/CII/EN16931/UC1_F202500003_00-INV_20250701_EN16931_FX_CII_Commentee.xml": "samples/national/FR-UC1-EN16931-CII.xml",
+        "LICENSE": "documentation/licenses/france-rfe-LICENSE.txt"
+      }
     }
   ],
   "ubl": {

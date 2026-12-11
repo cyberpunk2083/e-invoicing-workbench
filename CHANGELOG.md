@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.2.0 – 2026-12-11
+
+### Added
+* **National rules for Germany, the Netherlands and France**, from their openly licensed official sources:
+  * **XRechnung 3.0** (KoSIT XRechnung Schematron 2.6.0, Apache-2.0): 77 UBL and 74 CII rules (BR-DE, BR-DEX, BR-TMP and
+    the Peppol rules XRechnung adopts). Runs when BT-24 claims XRechnung.
+  * **SI-UBL 2.0 / NLCIUS** (Dutch Peppol Authority, release 2026-05-21, MIT): 43 UBL and 34 CII BR-NL rules. Runs when
+    BT-24 claims NLCIUS.
+  * **France CTC e-invoicing reform** (FNFE-MPE BR-FR rules 1.4.0.04, "fatal" mode): 175 UBL and 171 CII / Factur-X
+    rules. Runs for French domestic invoices (seller and buyer in France) or when BT-24 claims a French CTC profile.
+* Four official national sample invoices (XRechnung UBL and CII, FNFE-MPE UC1 UBL and CII).
+* Rule Explorer (renamed from "Peppol Rule Explorer"): 2,755 rules, with families for XRechnung, NLCIUS and France CTC.
+* A skipped rule set now says why it was skipped (for example "not a French domestic invoice").
+* `npm run conformance` also runs the XRechnung XML-Mutate tests, the XRechnung test suite and the FNFE-MPE examples.
+* `tools/differential.mjs` has modes for every national rule set.
+
+### Fixed
+* Schematron: a `<let>` directly inside a `<pattern>` is now a global variable (as in the ISO skeleton and SchXslt), and
+  `xsl:function` bodies can use global variables. XRechnung relies on both.
+* XPath: `fn:string()` with more than one item, and an `xsl:function` argument that breaks the declared cardinality
+  (for example two values for `xs:string?`), now raise XPTY0004, as in Saxon, instead of silently using the first value.
+* The weekly rule update check no longer flags files that come from a release download.
+
+### Conformance
+* Official test suites: 4,185 of 4,185 checks (was 2,268; adds 1,790 XRechnung XML-Mutate tests, 86 XRechnung test
+  suite invoices and 41 FNFE-MPE examples).
+* Differential test against the official XSLT (SaxonJS): identical results for all XRechnung (5,246), NLCIUS (6,923) and
+  France CTC (5,441) documents, EN 16931 UBL 3,311 / 3,311, and EN 16931 CII 3,610 / 3,612 (the 2 differ only in
+  CII-SR-039/040, a known difference between the CEN and Peppol copies of the CII rules).
+
 ## 1.1.0 – 2026-12-10
 
 ### Added

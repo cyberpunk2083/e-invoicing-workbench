@@ -5,7 +5,7 @@
 // (param / variable / sequence / choose / when / otherwise / if).
 import { XPathEnv, evaluatePattern } from '../xpath2/evaluator.js';
 import { parse } from '../xpath2/parser.js';
-import { atomize, cast, isNode, ebv, toStr, XStr, sortDocOrder, attributesOf, localNameOf, docOrder } from '../xpath2/types.js';
+import { atomize, cast, isNode, ebv, toStr, XStr, XPathError, sortDocOrder, attributesOf, localNameOf, docOrder } from '../xpath2/types.js';
 import { nodePath } from '../core/xml.js';
 
 const SCH = 'http://purl.oclc.org/dsdl/schematron';
@@ -163,15 +163,28 @@ function compileXslFunction(f, env) {
     arity: params.length,
     params,
     impl: (c, args) => {
-      const vars = Object.create(null);
-      params.forEach((p, i) => { vars[p.name] = convertParam(args[i], p.as); });
+      // like XSLT, a function sees its parameters and the global variables (set by runSchematron)
+      const vars = Object.create(env.globals || null);
+      params.forEach((p, i) => { vars[p.name] = convertParam(args[i], p.as, name); });
       return body({ item: undefined, pos: 1, size: 1, vars, env });
     },
   };
 }
 
-function convertParam(seq, as) {
+/** Occurrence indicator of a sequence type: '' (exactly one), '?', '*' or '+'. */
+function occurrence(as) {
+  const t = as.trim();
+  if (/^empty-sequence\(\)$/.test(t)) return '0';
+  return /[?*+]$/.test(t) ? t.slice(-1) : '';
+}
+
+function convertParam(seq, as, fname = 'function') {
   if (!as) return seq;
+  // Cardinality of the declared type is checked like Saxon does (XPTY0004), e.g. a param "xs:string?"
+  // given two nodes is a type error that stops the whole validation.
+  const occ = occurrence(as), n = seq.length;
+  if ((occ === '' && n !== 1) || (occ === '?' && n > 1) || (occ === '+' && n < 1) || (occ === '0' && n))
+    throw new XPathError('XPTY0004', `Required cardinality of argument of ${fname}() is ${({ '': 'exactly one', '?': 'zero or one', '+': 'one or more', 0: 'empty' })[occ]}; supplied value contains ${n} items`);
   const m = /^(xs:[A-Za-z]+)([?*+]?)$/.exec(as.trim());
   if (!m) return seq;
   const type = m[1];
@@ -250,7 +263,19 @@ export function runSchematron(compiled, doc, { onlyIds = null } = {}) {
     const f = env.compile(l.expr);
     gvars[l.name] = () => { if (!cache) cache = f({ item: doc, pos: 1, size: 1, vars: gvars, env }); return cache; };
   }
+  // Pattern-level lets are global variables in the reference implementations (the ISO skeleton and
+  // SchXslt compile them to top-level xsl:variable), so other patterns can use them too – XRechnung
+  // declares all its variables in one "variable-pattern". Each pattern still sees its own lets first.
+  for (const p of compiled.patterns) {
+    for (const l of p.lets) {
+      if (l.name in gvars) continue;
+      const f = env.compile(l.expr);
+      let cache;
+      gvars[l.name] = () => { if (!cache) cache = f({ item: doc, pos: 1, size: 1, vars: gvars, env }); return cache; };
+    }
+  }
 
+  env.globals = gvars;
   for (const p of compiled.patterns) {
     if (!p.active) continue;
     let pvars = gvars;

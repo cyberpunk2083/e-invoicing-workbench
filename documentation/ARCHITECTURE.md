@@ -51,14 +51,14 @@ XPath 2.0 implementation covering everything those rule files use: all axes, gen
 **Conformance** is measured with the official unit-test sets: `npm run conformance` executes every
 `<test>` of the CEN (Invoice + CreditNote) and Peppol (core + DE, DK, GR, IT, NL, NO, SE, SK) suites and compares
 each expected `success` / `error` / `warning` with the engine's result. Current result: **2,268 of 2,268 assertions (100 %)**,
-including the CII suites.
+including the CII suites. With the national suites (XRechnung, France CTC) the total is 4,185 of 4,185.
 
 **Differential testing** (`tools/differential.mjs`) complements this: it runs the official pre-compiled EN 16931 XSLT
 with SaxonJS (the reference processor, installed separately) and this engine on the official examples plus hundreds of
 randomly mutated variants per example, and compares the failed assertions (rule id and flag, with multiplicity).
 Where Saxon stops with an XPath dynamic error (for example a non-numeric amount), the engine must report an evaluation
-error too. Results with the CEN rule files the XSLT was generated from: CII 7,224 of 7,224 and UBL 3,311 of 3,311
-documents identical.
+error too. Results with the CEN rule files the XSLT was generated from (1.1.0): CII 7,224 of 7,224 and UBL 3,311 of 3,311
+documents identical. The 1.2.0 results per rule set, national ones included, are in the README.
 
 The embedded CII rule file comes from the Peppol repository. It differs from the CEN-repository copy in one place: the
 CEN copy has two rules with the same context, so the second rule (CII-SR-039 / CII-SR-040, warnings about several line
@@ -67,7 +67,26 @@ notes) can never fire there. The Peppol copy merges them, so these warnings do f
 Two XPath 2.0 / XSLT 2.0 details matter for agreement with Saxon and are implemented accordingly:
 
 * comparing or calculating with an untyped value that isn't a number raises FORG0001 (instead of silently being false);
-* an error while matching a rule context (an XSLT match pattern) means "this node doesn't match" (XSLT 2.0 §5.5.3).
+* an error while matching a rule context (an XSLT match pattern) means "this node doesn't match" (XSLT 2.0 §5.5.3);
+* `fn:string()` and `xsl:function` parameters check the cardinality of their argument (`xs:string?` given two nodes is
+  XPTY0004), so the engine stops where Saxon stops;
+* a `<let>` directly inside a `<pattern>` is a global variable, as in the ISO skeleton and SchXslt (XRechnung declares
+  its regular expressions and code lists this way), and `xsl:function` bodies see the global variables.
+
+### National rule sets
+
+The XRechnung (KoSIT), NLCIUS (Dutch Peppol Authority) and France CTC (FNFE-MPE) rules are pinned in `sources.json`
+like the CEN and Peppol rules. `tools/lib/sch-assemble.mjs` inlines their `<include>` files into one file per syntax and
+leaves out bundled copies of the CEN rules. Each one only runs on invoices meant for it (`src/validation/applicability.js`):
+XRechnung and NLCIUS when BT-24 claims them, France CTC when seller and buyer are both in France or BT-24 claims a French
+CTC profile.
+
+Their conformance suites are part of `npm run conformance`: the XML-Mutate test instances of the XRechnung rules
+(`tools/lib/xmute.mjs` applies the `<?xmute?>` mutations: identity, remove, empty, code), the official XRechnung
+test suite and the FNFE-MPE examples (UBL, CII and Factur-X), which must be free of errors. `tools/differential.mjs`
+also has modes for each of them (`xr-ubl`, `xr-cii`, `nl-ubl`, `nl-cii`, `fr-ubl`, `fr-cii`). For the Dutch rules,
+compile the reference XSLT from the assembled file alone (`XSLT=…`), because the official Dutch XSLT also contains the
+CEN rules and a dynamic error in one of those stops the whole transformation.
 
 ## Validation layers
 
@@ -80,9 +99,9 @@ Two XPath 2.0 / XSLT 2.0 details matter for agreement with Saxon and are impleme
    `ext:UBLExtensions` are not checked.
 3. **Schematron** – each enabled rule set is compiled once and run; results carry rule id, flag, message with
    `value-of` expansion, location XPath and source line. Each embedded rule set declares its syntax (UBL or CII) and only runs
-   on documents of that syntax. The Peppol rule sets are applied only to documents whose specification identifier
-   (BT-24: `cbc:CustomizationID` / `ram:GuidelineSpecifiedDocumentContextParameter/ram:ID`) claims Peppol
-   (switchable in Settings).
+   on documents of that syntax. The Peppol and national rule sets are applied only to documents whose specification identifier
+   (BT-24: `cbc:CustomizationID` / `ram:GuidelineSpecifiedDocumentContextParameter/ram:ID`) claims them; the French
+   rules also to French domestic invoices (switchable in Settings).
 
 ## Offline guarantee
 

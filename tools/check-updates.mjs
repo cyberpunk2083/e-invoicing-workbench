@@ -50,7 +50,9 @@ for (const repo of sources.repos) {
     `| Latest commit | \`${short(latestCommit)}\` (${head?.commit?.committer?.date?.slice(0, 10) || '?'}) |`, '');
   if (release?.tag_name && release.tag_name !== repo.version) { updates = true; md.push(`New release **${release.tag_name}** is available (pinned: ${repo.version}).`, ''); }
 
-  const files = Object.entries(repo.files || {});
+  // Files under release/ come from the pinned release download (repo.asset), not from the repository tree;
+  // assembled rule files (repo.assemble) are covered by the release comparison above.
+  const files = Object.entries(repo.files || {}).filter(([from]) => !(repo.asset && from.startsWith('release/')));
   if (files.length) {
     md.push('| Rule file | Status |', '|---|---|');
     for (const [from, to] of files) {

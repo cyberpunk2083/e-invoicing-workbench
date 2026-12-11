@@ -11,7 +11,10 @@
 //   mkdir ../saxon && cd ../saxon && npm i saxon-js xslt3
 //   SAXON_DIR=../saxon node tools/differential.mjs cii 400
 //
-// Usage: node tools/differential.mjs <ubl|cii> [mutationsPerExample=40] [seed=1]
+// Usage: node tools/differential.mjs <mode> [mutationsPerExample=40] [seed=1]
+//   modes: ubl, cii (CEN EN 16931); xr-ubl, xr-cii (XRechnung); nl-ubl, nl-cii (SI-UBL 2.0 / NLCIUS);
+//          fr-ubl, fr-cii (French CTC BR-FR). National modes compare only the rules of the national
+//          rule set (the official Dutch XSLT also contains the CEN rules).
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -26,21 +29,51 @@ if (!SAXON_DIR) { console.error('Set SAXON_DIR to a folder containing node_modul
 const req = createRequire(path.resolve(SAXON_DIR) + '/');
 const SaxonJS = req('saxon-js');
 
-const V = 'vendor/eInvoicing-EN16931';
+const V = 'vendor/eInvoicing-EN16931', N = 'schematron/national', FR = 'vendor/france-rfe/FNFE_RFE_INVOICE';
+const XRT = { dir: 'vendor/xrechnung-testsuite/src/test' };
+// Dutch rules only apply to SI-UBL 2.0 / NLCIUS documents (most only for Dutch suppliers): adapt the CEN examples.
+const nlPrep = (doc) => {
+  const set = (local, value, within) => {
+    for (const e of Array.from(doc.getElementsByTagName('*'))) {
+      if (e.localName !== local || (within && !ancestors(e).some((a) => a.localName === within))) continue;
+      e.textContent = value;
+    }
+  };
+  const ancestors = (e) => { const a = []; for (let p = e.parentNode; p && p.nodeType === 1; p = p.parentNode) a.push(p); return a; };
+  set('CustomizationID', 'urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0');
+  set('IdentificationCode', 'NL', 'AccountingSupplierParty');
+  for (const e of Array.from(doc.getElementsByTagName('*'))) {
+    if (e.localName === 'GuidelineSpecifiedDocumentContextParameter') for (const c of childElements(e)) if (c.localName === 'ID') c.textContent = 'urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0';
+    if (e.localName === 'CountryID' && ancestors(e).some((a) => a.localName === 'SellerTradeParty')) e.textContent = 'NL';
+  }
+  return doc;
+};
 const cfg = {
-  cii: { sch: process.env.SCH || 'schematron/cen/CEN-EN16931-CII.sch', xslt: `${V}/cii/xslt/EN16931-CII-validation.xslt`, samples: ['samples/cii'] },
-  ubl: { sch: process.env.SCH || 'schematron/cen/CEN-EN16931-UBL.sch', xslt: `${V}/ubl/xslt/EN16931-UBL-validation.xslt`, samples: ['samples'] },
+  cii: { sch: process.env.SCH || 'schematron/cen/CEN-EN16931-CII.sch', xslt: `${V}/cii/xslt/EN16931-CII-validation.xslt`, samples: [{ dir: 'samples/cii', match: /\.xml$/ }] },
+  ubl: { sch: process.env.SCH || 'schematron/cen/CEN-EN16931-UBL.sch', xslt: `${V}/ubl/xslt/EN16931-UBL-validation.xslt`, samples: [{ dir: 'samples', match: /^ubl-tc434-.*\.xml$/ }] },
+  'xr-ubl': { sch: `${N}/XRechnung-UBL.sch`, xslt: 'vendor/xrechnung-schematron/release/schematron/ubl/XRechnung-UBL-validation.xsl', samples: [{ ...XRT, match: /_ubl\.xml$/ }] },
+  'xr-cii': { sch: `${N}/XRechnung-CII.sch`, xslt: 'vendor/xrechnung-schematron/release/schematron/cii/XRechnung-CII-validation.xsl', samples: [{ ...XRT, match: /_uncefact\.xml$/ }] },
+  'nl-ubl': { sch: `${N}/NLCIUS-UBL.sch`, xslt: 'vendor/nl-validation/xsl/si-ubl-2.0.xsl', samples: [{ dir: 'samples', match: /^ubl-tc434-.*\.xml$/ }], prep: nlPrep },
+  'nl-cii': { sch: `${N}/NLCIUS-CII.sch`, xslt: 'vendor/nl-validation/xsl/nlcius-cii-1.0.xsl', samples: [{ dir: 'samples/cii', match: /\.xml$/ }], prep: nlPrep },
+  'fr-ubl': { sch: `${N}/BR-FR-UBL.sch`, xslt: `${FR}/UBL/EN16931/2xslt/BR-FR-Flux2-Schematron-UBL.xslt`, samples: [{ dir: `${FR}/Z.example/TEST/UBL`, match: /\.xml$/ }] },
+  'fr-cii': { sch: `${N}/BR-FR-CII.sch`, xslt: `${FR}/CII/EN16931/2xslt/BR-FR-Flux2-Schematron-CII.xslt`, samples: [{ dir: `${FR}/Z.example/TEST/CII`, match: /\.xml$/ }, { dir: `${FR}/Z.example/TEST/FX`, match: /\.xml$/ }] },
 }[syntax];
-if (!cfg) { console.error('syntax must be ubl or cii'); process.exit(2); }
+if (!cfg) { console.error('unknown mode (see header)'); process.exit(2); }
+// XSLT=path overrides the reference stylesheet, e.g. one compiled from the national rule file alone with the
+// ISO Schematron skeleton (vendor/nl-validation/convert), because the official Dutch XSLT also embeds the CEN
+// rules and a dynamic error in those stops the whole transformation.
+if (process.env.XSLT) cfg.xslt = process.env.XSLT;
+const national = !['ubl', 'cii'].includes(syntax);
 
 // compile the official XSLT to a SaxonJS SEF once
-const sef = path.join(SAXON_DIR, `${syntax}.sef.json`);
+const sef = path.join(SAXON_DIR, `${syntax}${process.env.XSLT ? '-' + path.basename(process.env.XSLT, path.extname(process.env.XSLT)) : ''}.sef.json`);
 if (!fs.existsSync(sef) || fs.statSync(sef).mtimeMs < fs.statSync(cfg.xslt).mtimeMs) {
   console.log('Compiling official XSLT with xslt3 …');
   execFileSync(process.execPath, [req.resolve('xslt3/xslt3.js'), `-xsl:${path.resolve(cfg.xslt)}`, `-export:${sef}`, '-nogo', '-relocate:on'], { stdio: 'inherit' });
 }
 const sefJson = JSON.parse(fs.readFileSync(sef, 'utf8'));
 const compiled = compileSchematron(parseXml(fs.readFileSync(cfg.sch, 'utf8')), {});
+const ownIds = new Set(compiled.checks.map((c) => c.id));
 
 // deterministic PRNG
 let seed = +seedArg;
@@ -82,7 +115,13 @@ function saxonFired(xml) {
   try { r = SaxonJS.transform({ stylesheetInternal: sefJson, sourceText: xml, destination: 'serialized' }, 'sync'); } catch (e) { return ['DYNAMIC-ERROR|' + (e.code || 'error')]; }
   const svrl = parseXml(r.principalResult);
   const out = [];
-  for (const fa of Array.from(svrl.getElementsByTagNameNS('http://purl.oclc.org/dsdl/svrl', 'failed-assert'))) out.push(`${fa.getAttribute('id')}|${fa.getAttribute('flag')}`);
+  const SVRL = 'http://purl.oclc.org/dsdl/svrl';
+  for (const fa of [...Array.from(svrl.getElementsByTagNameNS(SVRL, 'failed-assert')), ...Array.from(svrl.getElementsByTagNameNS(SVRL, 'successful-report'))]) {
+    // asserts without an id attribute carry it as "[ID]" at the start of the message (as in our engine)
+    const id = fa.getAttribute('id') || (/^\s*\[([A-Za-z0-9-]+)\]/.exec(fa.textContent) || [])[1] || '';
+    if (national && !ownIds.has(id)) continue;
+    out.push(`${id}|${fa.getAttribute('flag') || 'error'}`);
+  }
   return out.sort();
 }
 function oursFired(xml) {
@@ -93,9 +132,12 @@ function oursFired(xml) {
 }
 
 const docs = [];
-for (const dir of cfg.samples) {
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.xml') && (syntax === 'ubl' ? x.startsWith('ubl-tc434') : true))) {
-    const text = fs.readFileSync(path.join(dir, f), 'utf8');
+const listXml = (dir, re) => fs.readdirSync(dir, { withFileTypes: true })
+  .flatMap((e) => (e.isDirectory() ? listXml(path.join(dir, e.name), re).map((x) => path.join(e.name, x)) : (re.test(e.name) ? [e.name] : []))).sort();
+for (const { dir, match } of cfg.samples) {
+  for (const f of listXml(dir, match)) {
+    let text = fs.readFileSync(path.join(dir, f), 'utf8').replace(/^\uFEFF/, '');
+    if (cfg.prep) text = serialize(cfg.prep(parseXml(text)));
     docs.push({ name: f, xml: text });
     for (let i = 0; i < +perExample; i++) docs.push({ name: `${f}#m${i + 1}`, xml: serialize(mutate(parseXml(text))) });
   }

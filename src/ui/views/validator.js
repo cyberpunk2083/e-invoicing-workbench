@@ -13,7 +13,7 @@ export default {
       const c = app.current;
       // keep typing in the filter box after the re-render it triggers
       const refocus = !!document.activeElement?.matches?.('input.search') && main.contains(document.activeElement);
-      if (!c) { mount(main, pageHead('Invoice Validator', 'XML · UBL 2.1 / CII schema · EN 16931 · Peppol BIS 3.0'), needDocument(app, 'Load a document to validate it.')); return; }
+      if (!c) { mount(main, pageHead('Invoice Validator', 'XML · UBL 2.1 / CII schema · EN 16931 · Peppol BIS 3.0 · national rules'), needDocument(app, 'Load a document to validate it.')); return; }
       let r = app.report;
       if (!r) r = app.validate();
       const sets = app.registry.list();

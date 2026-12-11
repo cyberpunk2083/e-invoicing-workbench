@@ -10,7 +10,11 @@ import { compileSchematron, runSchematron, ruleCatalogue } from '../schematron/s
 
 export class RuleSetRegistry {
   constructor() { this.sets = new Map(); }
-  /** @param {{id, name, description?, text, builtin?, syntax?: 'UBL'|'CII', appliesTo?: (customization)=>boolean}} def */
+  /**
+   * @param {{id, name, description?, text, builtin?, syntax?: 'UBL'|'CII',
+   *   appliesTo?: (customization: string, doc: Document) => (string|null|boolean)}} def
+   *   appliesTo returns null/true when the set applies to the document, otherwise false or the reason it is skipped.
+   */
   add(def) {
     this.sets.set(def.id, { enabled: true, ...def, compiled: null, compileError: null });
     return this;
@@ -84,9 +88,13 @@ export function validateXml(text, { registry, structure, ciiStructure, ruleSets,
     .filter((set) => set && (!set.syntax || set.syntax === syntax));
   const customization = customizationOf(doc);
   for (const set of sets) {
-    if (autoSelect && !ruleSets && set.appliesTo && !set.appliesTo(customization)) {
-      report.layers.push({ id: set.id, name: set.name, status: 'skipped', count: 0, error: `skipped – CustomizationID "${customization || '(none)'}" does not claim this specification` });
-      continue;
+    if (autoSelect && !ruleSets && set.appliesTo) {
+      const r = set.appliesTo(customization, doc);
+      if (r !== null && r !== undefined && r !== true) {
+        const why = typeof r === 'string' ? r : `CustomizationID "${customization || '(none)'}" does not claim this specification`;
+        report.layers.push({ id: set.id, name: set.name, status: 'skipped', count: 0, error: `skipped – ${why}` });
+        continue;
+      }
     }
     let compiled;
     try { compiled = registry.compile(set.id); } catch (e) {

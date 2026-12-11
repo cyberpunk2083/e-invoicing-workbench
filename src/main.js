@@ -4,6 +4,7 @@ import structure from '../data/ubl-structure.json' with { type: 'json' };
 import ciiStructure from '../data/cii-structure.json' with { type: 'json' };
 import { RULESETS, SAMPLES, BUILD_INFO } from './generated/bundle-data.js';
 import { RuleSetRegistry } from './validation/engine.js';
+import { APPLIES, appliesFamily } from './validation/applicability.js';
 import { App } from './ui/app.js';
 
 import dashboard from './ui/views/dashboard.js';
@@ -27,8 +28,9 @@ document.head.appendChild(style);
 
 const registry = new RuleSetRegistry();
 for (const r of RULESETS) {
-  // Peppol rules only apply to documents that claim Peppol BIS (or a Peppol-based CIUS) in BT-24.
-  const appliesTo = r.id.startsWith('peppol') ? (customization) => /peppol\.eu|urn:peppol:/i.test(customization) : null;
+  // Peppol and national rule sets only apply to documents that claim them (src/validation/applicability.js).
+  const fam = appliesFamily(r.id);
+  const appliesTo = fam ? APPLIES[fam] : null;
   registry.add({ ...r, builtin: true, appliesTo });
 }
 

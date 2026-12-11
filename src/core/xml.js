@@ -27,7 +27,7 @@ export class XmlParseError extends Error {
 export function parseXml(text, { DOMParserImpl } = {}) {
   const Impl = DOMParserImpl || globalThis.DOMParser;
   if (!Impl) throw new Error('No DOMParser available');
-  const src = String(text).replace(/^﻿/, '');
+  const src = String(text).replace(/^\uFEFF/, '');
   let errorMsg = null;
   let doc;
   try {

@@ -154,7 +154,13 @@ export const BUILTINS = {
   },
 
   // ---- strings ----
-  string: { min: 0, max: 1, fn: (c, [a]) => [str(a ? (() => { const r = a(c); return r.length ? toStr(r[0]) : ''; })() : toStr(c.item))] },
+  // fn:string($arg as item()?): more than one item is a type error (XPTY0004), as in Saxon
+  string: { min: 0, max: 1, fn: (c, [a]) => {
+    if (!a) { if (c.item == null) throw new XPathError('XPDY0002', 'No context item'); return [str(toStr(c.item))]; }
+    const r = a(c);
+    if (r.length > 1) throw new XPathError('XPTY0004', `string() expects at most one item, got ${r.length}`);
+    return [str(r.length ? toStr(r[0]) : '')];
+  } },
   concat: { min: 2, max: Infinity, fn: (c, args) => [str(args.map((f) => sArg(c, f)).join(''))] },
   'string-join': { min: 1, max: 2, fn: (c, [a, s]) => [str(atomize(a(c)).map(toStr).join(s ? sArg(c, s) : ''))] },
   'string-length': { min: 0, max: 1, fn: (c, [a]) => [Dec.int([...sArg(c, a)].length)] },

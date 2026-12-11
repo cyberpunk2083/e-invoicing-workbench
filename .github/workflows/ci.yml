@@ -32,12 +32,12 @@ jobs:
       - name: Check that generated data matches the artefacts
         run: |
           npm run build-data
-          git diff --exit-code -- data/ubl-structure.json data/cii-structure.json data/codelists-cen.json schematron/cen samples schemas
+          git diff --exit-code -- data/ubl-structure.json data/cii-structure.json data/codelists-cen.json schematron/cen schematron/national samples schemas documentation/licenses
 
       - name: Unit tests
         run: npm test
 
-      - name: Official conformance suites (CEN + Peppol, UBL + CII)
+      - name: Official conformance suites (CEN, Peppol, XRechnung, France CTC; UBL + CII)
         run: npm run conformance
 
       - name: Build single-file application

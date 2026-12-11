@@ -6,6 +6,9 @@ import { explainRule } from '../../validation/explain.js';
 const state = { q: '', source: '', flag: '', family: '' };
 
 function family(id) {
+  if (/^BR-(DE|DEX|TMP)-/.test(id)) return 'XRechnung (BR-DE/DEX/TMP)';
+  if (/^BR-NL-/.test(id)) return 'Dutch NLCIUS (BR-NL)';
+  if (/^BR-FR/.test(id)) return 'France CTC (BR-FR)';
   if (/^BR-CL-/.test(id)) return 'Code list (BR-CL)';
   if (/^BR-CO-/.test(id)) return 'Calculation / conditions (BR-CO)';
   if (/^BR-(S|Z|E|AE|IC|G|O|AF|AG|B)-/.test(id)) return 'VAT category (BR-S/Z/E/AE/IC/G/O…)';
@@ -36,7 +39,7 @@ function prettyTest(t) {
 }
 
 export default {
-  id: 'rules', title: 'Peppol Rule Explorer', icon: '📜', group: 'Rules',
+  id: 'rules', title: 'Rule Explorer', icon: '📜', group: 'Rules',
   render(main, app, params) {
     if (params.rule) { state.q = params.rule; state.source = ''; state.flag = ''; state.family = ''; }
     const all = [];
@@ -96,7 +99,7 @@ export default {
 
     const sel = (key, options, label) => h('select', { onchange: (e) => { state[key] = e.target.value; drawList(); } }, h('option', { value: '' }, label), options.map(([v, l]) => h('option', { value: v, selected: state[key] === v }, l)));
     const search = h('input.search', { type: 'search', placeholder: 'Search rule ID, message, XPath…', value: state.q, oninput: debounce((e) => { state.q = e.target.value; drawList(); }, 200) });
-    mount(main, pageHead('Peppol Rule Explorer', 'Browse every EN 16931, Peppol BIS and national business rule embedded in this build', [
+    mount(main, pageHead('Rule Explorer', 'Browse every EN 16931, Peppol BIS, XRechnung, NLCIUS and France CTC business rule embedded in this build', [
       h('button.btn', { onclick: () => download('rules.csv', ['id,flag,source,family,context,test,message', ...all.map((r) => [r.id, r.flag, r.source, r.family, r.context, r.test, r.message].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(','))].join('\r\n'), 'text/csv') }, 'Export CSV'),
     ]),
     h('div.toolbar', search, sel('source', app.registry.list().map((s) => [s.id, s.name]), 'All rule sets'), sel('flag', [['fatal', 'fatal'], ['warning', 'warning'], ['information', 'information']], 'All severities'), sel('family', families.map((f) => [f, f]), 'All families')),

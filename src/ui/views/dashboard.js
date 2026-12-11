@@ -46,13 +46,13 @@ export default {
 
       const recent = app.recent();
       const about = card('About this build', h('div.small',
-        h('p', 'Validation runs the official EN 16931 and Peppol BIS Schematron rules with a built-in XPath 2.0 engine, entirely in this browser tab. ',
+        h('p', 'Validation runs the official EN 16931, Peppol BIS and national (XRechnung, NLCIUS, France CTC) Schematron rules with a built-in XPath 2.0 engine, entirely in this browser tab. ',
           'Nothing is uploaded; the page makes no network requests.'),
         app.buildInfo?.conformance ? h('p', h('strong', 'Engine conformance: '), app.buildInfo.conformance) : null,
         h('p.muted', `Build ${app.buildInfo?.version || 'dev'} · ${app.buildInfo?.date || ''}`),
         recent.length ? [h('strong', 'Recent files (this browser)'), h('ul', recent.map((x) => h('li', `${x.name} — ${x.type}`)))] : null));
 
-      mount(main, pageHead('Dashboard', 'E-invoice inspection, validation and generation — UBL 2.1 · UN/CEFACT CII · EN 16931 · Peppol BIS Billing 3.0'),
+      mount(main, pageHead('Dashboard', 'E-invoice inspection, validation and generation — UBL 2.1 · UN/CEFACT CII · EN 16931 · Peppol BIS 3.0 · XRechnung · NLCIUS · France CTC'),
         stats, h('div', { style: { height: '16px' } }), h('div.grid.g2', h('div', docCard, issuesCard), h('div', setsCard, tools, about)));
     };
     draw();

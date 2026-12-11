@@ -40,6 +40,19 @@ function generateData() {
       });
     }
   }
+  // National rule sets (openly licensed, see sources.json). Each one only runs on invoices that claim
+  // its specification (src/validation/applicability.js).
+  const national = [
+    ['xrechnung', 'UBL', 'XRechnung-UBL.sch', 'XRechnung 3.0 – German CIUS (UBL)', 'KoSIT XRechnung Schematron 2.6.0: BR-DE-*, BR-DEX-* (extension), BR-TMP-*, CVD and the Peppol rules adopted by XRechnung (Apache-2.0). Runs when BT-24 claims XRechnung.'],
+    ['xrechnung-cii', 'CII', 'XRechnung-CII.sch', 'XRechnung 3.0 – German CIUS (CII)', 'KoSIT XRechnung Schematron 2.6.0 for UN/CEFACT CII (Apache-2.0). Runs when BT-24 claims XRechnung.'],
+    ['nlcius', 'UBL', 'NLCIUS-UBL.sch', 'SI-UBL 2.0 / NLCIUS – Dutch CIUS (UBL)', 'Dutch Peppol Authority SI-UBL 2.0.3.13: BR-NL-* rules (MIT). The CEN rules it bundles run as the CEN rule set. Runs when BT-24 claims NLCIUS.'],
+    ['nlcius-cii', 'CII', 'NLCIUS-CII.sch', 'NLCIUS – Dutch CIUS (CII)', 'Dutch Peppol Authority NLCIUS-CII 1.0.3.13: BR-NL-* rules for CII (MIT). Runs when BT-24 claims NLCIUS.'],
+    ['fr-ctc', 'UBL', 'BR-FR-UBL.sch', 'France CTC – BR-FR rules (UBL)', 'FNFE-MPE French e-invoicing reform rules 1.4.0.04 (XP Z12-012, "Flux 2", fatal mode). Runs for French domestic invoices (seller and buyer in FR) or when BT-24 claims a French CTC profile.'],
+    ['fr-ctc-cii', 'CII', 'BR-FR-CII.sch', 'France CTC – BR-FR rules (CII / Factur-X)', 'FNFE-MPE French e-invoicing reform rules 1.4.0.04 for CII and Factur-X (fatal mode). Runs for French domestic invoices or when BT-24 claims a French CTC profile.'],
+  ];
+  for (const [id, syntax, file, name, description] of national) {
+    if (fs.existsSync(p('schematron/national', file))) rulesets.push({ id, syntax, name, description, national: true, text: fs.readFileSync(p('schematron/national', file), 'utf8') });
+  }
   const structure = JSON.parse(fs.readFileSync(p('data/ubl-structure.json'), 'utf8'));
   const samples = [];
   const gen = sampleModel();
@@ -54,10 +67,18 @@ function generateData() {
     const label = f.replace('ubl-tc434-', 'CEN UBL ').replace('cii/CII_', 'CEN CII ').replace('.xml', '');
     if (fs.existsSync(p('samples', f))) samples.push({ name: path.basename(f), label, description: `Official EN 16931 ${f.startsWith('cii/') ? 'CII' : 'UBL'} example (CEN/TC 434, EUPL-1.2)`, text: fs.readFileSync(p('samples', f), 'utf8') });
   }
+  for (const [f, label, description] of [
+    ['XRechnung-01.01a-UBL.xml', 'XRechnung UBL (DE)', 'Official XRechnung test suite business case 01.01a (KoSIT, Apache-2.0)'],
+    ['XRechnung-01.01a-CII.xml', 'XRechnung CII (DE)', 'Official XRechnung test suite business case 01.01a, UN/CEFACT CII (KoSIT, Apache-2.0)'],
+    ['FR-UC1-EN16931-UBL.xml', 'France CTC UBL (FR)', 'Official FNFE-MPE example UC1, EN 16931 profile (French e-invoicing reform)'],
+    ['FR-UC1-EN16931-CII.xml', 'France CTC CII (FR)', 'Official FNFE-MPE example UC1, EN 16931 profile, CII / Factur-X XML'],
+  ]) {
+    if (fs.existsSync(p('samples/national', f))) samples.push({ name: f, label, description, text: fs.readFileSync(p('samples/national', f), 'utf8').replace(/^\uFEFF/, '') });
+  }
   let conformance = '';
   if (fs.existsSync(p('data/conformance.json'))) {
     const c = JSON.parse(fs.readFileSync(p('data/conformance.json'), 'utf8'));
-    conformance = `${c.passed} of ${c.total} assertions of the official CEN and Peppol unit-test suites (UBL and CII) reproduced (${c.agreement}) – ${c.date}`;
+    conformance = `${c.passed} of ${c.total} checks of the official CEN, Peppol, XRechnung and French (FNFE-MPE) test suites (UBL and CII) reproduced (${c.agreement}) – ${c.date}`;
   }
   const attribution = fs.existsSync(p('documentation/ATTRIBUTION.md')) ? fs.readFileSync(p('documentation/ATTRIBUTION.md'), 'utf8') : '';
   const sources = JSON.parse(fs.readFileSync(p('sources.json'), 'utf8')).repos.map((r) => ({ github: r.github, version: r.version, commit: r.commit.slice(0, 10) }));

@@ -1,7 +1,7 @@
 {
-  "passed": 2268,
+  "passed": 4185,
   "failed": 0,
-  "total": 2268,
+  "total": 4185,
   "agreement": "100.00%",
   "suites": [
     "Invoice-unit-UBL",
@@ -21,7 +21,15 @@
     "unit-UBL-NO",
     "unit-UBL-PEPPOL",
     "unit-UBL-SE",
-    "unit-UBL-SK"
+    "unit-UBL-SK",
+    "xrechnung-ubl-inv",
+    "xrechnung-ubl-cn",
+    "xrechnung-cii",
+    "xrechnung-testsuite (UBL)",
+    "xrechnung-testsuite (CII)",
+    "FNFE-MPE examples (UBL)",
+    "FNFE-MPE examples (CII)",
+    "FNFE-MPE examples (Factur-X)"
   ],
-  "date": "2026-12-10"
+  "date": "2026-12-11"
 }
