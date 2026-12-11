@@ -64,15 +64,32 @@ export function sourceView(text, { highlights = new Map(), maxLines = 20000 } = 
   }
   if (lines.length > limit) parts.push(`<div class="ln"><span class="n"></span><span class="c muted">… ${lines.length - limit} more lines not shown</span></div>`);
   const el = h('div.code', { html: parts.join('') });
-  el.scrollToLine = (n) => {
-    const ln = el.querySelector(`[data-l="${n}"]`);
-    if (!ln) return;
-    el.querySelectorAll('.ln.hl-sel').forEach((x) => x.classList.remove('hl-sel', 'hl'));
-    ln.classList.add('hl', 'hl-sel');
-    el.scrollTop = ln.offsetTop - el.clientHeight / 3;
+  const lineEl = (n) => el.querySelector(`[data-l="${n}"]`);
+  /**
+   * Mark a selected element: its first line strongly, the lines it spans lightly (up to SEL_MAX lines, so a finding
+   * on the whole invoice doesn't shade everything), and scroll it into view. select(null) clears the marking.
+   */
+  el.select = (range) => {
+    el.querySelectorAll('.ln.sel-line, .ln.sel-range').forEach((x) => x.classList.remove('sel-line', 'sel-range'));
+    if (!range) return;
+    const start = range.start, end = Math.max(range.end ?? start, start);
+    const first = lineEl(start);
+    if (!first) return;
+    if (end - start <= SEL_MAX) for (let n = start + 1; n <= end; n++) lineEl(n)?.classList.add('sel-range');
+    first.classList.add('sel-line');
+    // Position relative to this scroll box (offsetTop would be relative to the page): the element starts near
+    // the top, with a few lines of context above it.
+    const top = first.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+    el.scrollTop = Math.max(0, top - el.clientHeight * 0.12);
+    // and make sure the panel itself is on screen (on small screens it is below the findings)
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.top > window.innerHeight - 80) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
+  el.scrollToLine = (n) => el.select({ start: n, end: n });
   return el;
 }
+
+const SEL_MAX = 80;
 
 /**
  * Expandable element tree.

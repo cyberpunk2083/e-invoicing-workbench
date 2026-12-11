@@ -133,6 +133,11 @@ body.dragging::after { content: "Drop XML file to load"; position: fixed; inset:
 .code .ln .c { white-space: pre; flex: 1; }
 .code .ln.hl { background: var(--warn-bg); }
 .code .ln.hl-err { background: var(--err-bg); }
+/* selected finding: its element's first line, and the lines the element spans */
+.code .ln.sel-range { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.code .ln.sel-range.hl-err { background: color-mix(in srgb, var(--accent) 9%, var(--err-bg)); }
+.code .ln.sel-line { box-shadow: inset 5px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.code .ln.sel-line .n { color: var(--accent); font-weight: 700; }
 .x-tag { color: var(--x-tag); } .x-attr { color: var(--x-attr); } .x-val { color: var(--x-val); } .x-com { color: var(--x-com); font-style: italic; } .x-pi { color: var(--x-pi); }
 .tree { font-family: var(--mono); font-size: 12.5px; line-height: 1.6; }
 .tree ul { list-style: none; margin: 0; padding-left: 16px; border-left: 1px dotted var(--border-strong); }

@@ -57,9 +57,12 @@ export function parseXml(text, { DOMParserImpl } = {}) {
   return doc;
 }
 
-/** Scan raw XML for element start tags, returning the line of each in document order. */
+/**
+ * Scan raw XML for elements, in document order: the line of each start tag (start) and the line on which the
+ * element ends (end: its end tag, or the end of an empty-element tag "<x/>").
+ */
 function buildLineIndex(src) {
-  const lines = [];
+  const start = [], end = [], open = [];
   let line = 1;
   // End (exclusive) of the construct starting at i that ends with `marker`; the end of the text if unterminated.
   const endOf = (i, marker) => { const k = src.indexOf(marker, i + 1); return k < 0 ? src.length : k + marker.length; };
@@ -70,27 +73,49 @@ function buildLineIndex(src) {
     const nx = src[i + 1];
     // Comments, CDATA, declarations and processing instructions are skipped whole: their content may contain "<".
     if (nx === '!' || nx === '?') {
-      const end = nx === '?' ? endOf(i, '?>') : src.startsWith('<!--', i) ? endOf(i, '-->') : src.startsWith('<![CDATA[', i) ? endOf(i, ']]>') : endOf(i, '>');
-      for (let k = i; k < end; k++) if (src[k] === '\n') line++;
-      i = end - 1;
+      const stop = nx === '?' ? endOf(i, '?>') : src.startsWith('<!--', i) ? endOf(i, '-->') : src.startsWith('<![CDATA[', i) ? endOf(i, ']]>') : endOf(i, '>');
+      for (let k = i; k < stop; k++) if (src[k] === '\n') line++;
+      i = stop - 1;
       continue;
     }
-    if (nx === '/') continue;
-    lines.push(line);
+    if (nx === '/') { // end tag
+      const stop = endOf(i, '>');
+      for (let k = i; k < stop; k++) if (src[k] === '\n') line++;
+      if (open.length) end[open.pop()] = line;
+      i = stop - 1;
+      continue;
+    }
+    // start tag: find its closing ">" outside attribute values ("'>'" is allowed inside them)
+    const n = start.length;
+    start.push(line);
+    let j = i + 1, quote = null;
+    for (; j < src.length; j++) {
+      const c = src[j];
+      if (c === '\n') line++;
+      else if (quote) { if (c === quote) quote = null; } else if (c === '"' || c === "'") quote = c; else if (c === '>') break;
+    }
+    if (src[j - 1] === '/') end[n] = line; else open.push(n);
+    i = j;
   }
-  return lines;
+  return { start, end };
 }
 
 /** 1-based source line of an element (or of an attribute's owner element). */
 export function lineOf(node) {
+  return lineRangeOf(node)?.start ?? null;
+}
+
+/** 1-based lines on which an element (or an attribute's owner element) starts and ends, or null. */
+export function lineRangeOf(node) {
   if (!node) return null;
   const el = node.nodeType === 2 ? node.ownerElement : node.nodeType === 1 ? node : node.parentNode;
   if (!el || el.nodeType !== 1) return null;
   const doc = el.ownerDocument;
   const idx = lineIndex.get(doc);
   if (!idx) return null;
-  const found = elementOrdinal(doc, el);
-  return found >= 0 ? idx[found] ?? null : null;
+  const k = elementOrdinal(doc, el);
+  if (k < 0 || idx.start[k] == null) return null;
+  return { start: idx.start[k], end: idx.end[k] ?? idx.start[k] };
 }
 
 /** Position of an element among all elements of its document, in document order (-1 if not found). */
@@ -207,7 +232,8 @@ export function unwrapSbdh(doc) {
       const idx = lineIndex.get(doc);
       if (idx) {
         const start = elementOrdinal(doc, c);
-        if (start >= 0) lineIndex.set(inner, idx.slice(start, start + countElements(inner)));
+        const n = countElements(inner);
+        if (start >= 0) lineIndex.set(inner, { start: idx.start.slice(start, start + n), end: idx.end.slice(start, start + n) });
       }
       return inner;
     }

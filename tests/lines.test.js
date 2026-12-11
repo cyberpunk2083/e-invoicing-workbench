@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { read, ROOT } from './helpers.js';
-import { parseXml, unwrapSbdh, lineOf } from '../src/core/xml.js';
+import { parseXml, unwrapSbdh, lineOf, lineRangeOf } from '../src/core/xml.js';
 
 /** Elements whose reported line does not contain their start tag. */
 function wrongLines(text, doc) {
@@ -14,6 +14,10 @@ function wrongLines(text, doc) {
       if (c.nodeType !== 1) continue;
       const ln = lineOf(c);
       if (!(lines[(ln || 0) - 1] || '').includes(`<${c.nodeName}`)) bad.push(`${c.nodeName} → line ${ln}`);
+      // the element ends on the line of its end tag, or of the "/>" of an empty-element tag
+      const r = lineRangeOf(c);
+      const endText = lines[(r?.end || 0) - 1] || '';
+      if (!r || r.end < r.start || !(endText.includes(`</${c.nodeName}`) || (!c.hasChildNodes() && endText.includes('/>')))) bad.push(`${c.nodeName} ends → line ${r?.end}`);
       walk(c);
     }
   };
@@ -98,4 +102,7 @@ test('comments, CDATA, processing instructions and multi-line tags do not shift 
   const doc = parseXml(text);
   assert.equal(lineOf(doc.getElementsByTagName('e')[0]), 8);
   assert.equal(lineOf(doc.getElementsByTagName('g')[0]), 10);
+  assert.deepEqual(lineRangeOf(doc.documentElement), { start: 4, end: 11 });
+  assert.deepEqual(lineRangeOf(doc.getElementsByTagName('c')[0]), { start: 6, end: 7 });
+  assert.deepEqual(lineRangeOf(doc.getElementsByTagName('e')[0]), { start: 8, end: 9 });
 });

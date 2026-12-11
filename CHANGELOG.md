@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.3 – 2026-12-11
+
+### Added
+* **Invoice Validator: clicking a finding takes you to its element** in the Document panel. The element's first line
+  is marked in blue and the lines it spans (down to its end tag) get a blue bar; clicking the finding again clears it.
+  Very large elements (for example a finding on the whole invoice) only mark their first line.
+
+### Fixed
+* Selecting a finding didn't reliably scroll the Source view to its line: the position was measured against the page
+  instead of the Document panel.
+
+### Tests
+* The line-number sweep over all official test files now also checks the line on which every element ends.
+
 ## 1.2.2 – 2026-12-11
 
 ### Fixed

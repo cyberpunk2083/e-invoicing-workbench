@@ -3,6 +3,10 @@ import { pageHead, needDocument } from '../app.js';
 import { sourceView, xmlTree, issueMarks } from '../xmlview.js';
 import { reportToSvrl, reportToCsv } from '../../validation/engine.js';
 import { explainRule } from '../../validation/explain.js';
+import { lineRangeOf } from '../../core/xml.js';
+
+/** Lines of the element a finding is about (start and end), or just its line. */
+const rangeOf = (i) => lineRangeOf(i.node) || (i.line ? { start: i.line, end: i.line } : null);
 
 export default {
   id: 'validator', title: 'Invoice Validator', icon: '✔', group: 'Workbench',
@@ -52,7 +56,8 @@ export default {
           tr.addEventListener('click', () => {
             selected = selected === i ? null : i;
             renderRows();
-            if (i.line) { showTab('src'); src.scrollToLine(i.line); }
+            // bring the finding's element into view in the Document panel and mark it (unmark when deselected)
+            if (selected && rangeOf(i)) { showTab('src'); src.select(rangeOf(i)); } else src.select(null);
           });
           tbody.appendChild(tr);
           if (selected === i) tbody.appendChild(h('tr', h('td.issue-detail', { colspan: 4 }, detail(i, app, () => { showTab('tree'); if (i.node) tree.reveal(i.node.nodeType === 2 ? i.node.ownerElement : i.node); }))));
