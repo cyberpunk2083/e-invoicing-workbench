@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.1 – 2026-12-11
+
+### Security
+* Files that declare XML entities in a DOCTYPE are refused with a clear message. Invoices never need them, and they're
+  how "XML bomb" (billion laughs) and external-entity attacks work.
+
+### Added
+* Settings: "Keep the Invoice Generator draft between sessions" (on by default). Turning it off deletes the stored draft
+  and stops saving it.
+
+### Fixed
+* Removed a line in the mapping path normaliser that did nothing.
+* All GitHub code-scanning findings are resolved (fixed, or dismissed with a written reason).
+
 ## 1.2.0 – 2026-12-11
 
 ### Added
