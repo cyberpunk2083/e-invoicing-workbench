@@ -28,6 +28,13 @@ export function parseXml(text, { DOMParserImpl } = {}) {
   const Impl = DOMParserImpl || globalThis.DOMParser;
   if (!Impl) throw new Error('No DOMParser available');
   const src = String(text).replace(/^\uFEFF/, '');
+  // Entity declarations are refused: e-invoices (UBL, CII) and Schematron never need them, and they are what
+  // "billion laughs" / external-entity attacks rely on. Only the DOCTYPE in the prolog can declare entities.
+  const root = src.search(/<[A-Za-z_]/); // first start tag; declarations ("<!") and comments don't match
+  const prolog = root < 0 ? src : src.slice(0, root);
+  if (/<!DOCTYPE/i.test(prolog) && /<!ENTITY/i.test(prolog)) {
+    throw new XmlParseError('The document declares XML entities in its DOCTYPE. This is not allowed in e-invoices and is refused for safety.', null, null);
+  }
   let errorMsg = null;
   let doc;
   try {

@@ -16,8 +16,11 @@ export default {
   id: 'generator', title: 'Invoice Generator', icon: '✎', group: 'Workbench',
   render(main, app, params) {
     if (params.fromCurrent && app.current?.invoice) model = modelFromInvoice(app.current.invoice);
-    if (!model) { try { model = JSON.parse(localStorage.getItem(STORE)) || sampleModel(); } catch { model = sampleModel(); } }
-    const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(model)); } catch { /* ignore */ } };
+    // The draft (which can hold names and bank details) is kept in this browser only, and only while the
+    // "Keep the Invoice Generator draft" setting is on.
+    const keep = app.settings.rememberDraft !== false;
+    if (!model) { try { model = (keep && JSON.parse(localStorage.getItem(STORE))) || sampleModel(); } catch { model = sampleModel(); } }
+    const persist = () => { if (!keep) return; try { localStorage.setItem(STORE, JSON.stringify(model)); } catch { /* ignore */ } };
 
     const preview = h('div');
     const totalsBox = h('div');

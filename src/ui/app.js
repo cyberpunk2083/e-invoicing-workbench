@@ -20,7 +20,7 @@ export class App {
     this.listeners = new Set();
     this.current = null; // { text, name, dom, type, invoice, error }
     this.report = null;
-    this.settings = { theme: 'auto', collapsed: false, autoValidate: true, autoSelectRules: true, rememberDocument: false, disabledSets: [], ...load(SETTINGS_KEY, {}) };
+    this.settings = { theme: 'auto', collapsed: false, autoValidate: true, autoSelectRules: true, rememberDocument: false, rememberDraft: true, disabledSets: [], ...load(SETTINGS_KEY, {}) };
     for (const id of this.settings.disabledSets) { const s = registry.get(id); if (s) s.enabled = false; }
     for (const r of load(USER_RULES_KEY, [])) registry.add({ ...r, user: true, enabled: r.enabled !== false });
   }

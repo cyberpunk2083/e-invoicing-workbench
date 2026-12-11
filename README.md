@@ -135,7 +135,10 @@ as before.
 * A strict Content-Security-Policy (`default-src 'none'; connect-src 'none'`) blocks any network request. There are no CDNs,
   remote fonts, analytics or telemetry.
 * Verified with networking disabled (headless Chrome, DNS and proxy blocked).
-* Only your preferences, imported rule sets and the generator draft are stored, in the browser's localStorage. Keeping the last document is opt-in.
+* Only your preferences, imported rule sets and the generator draft are stored, in the browser's localStorage. Keeping the
+  last document is opt-in; keeping the generator draft can be turned off in Settings (which also deletes it).
+* Files that declare XML entities in a DOCTYPE are refused. Invoices never need them, and they're how "XML bomb" and
+  external-entity attacks work.
 
 ## Scope and limitations
 

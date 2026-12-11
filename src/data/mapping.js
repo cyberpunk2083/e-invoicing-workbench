@@ -2,7 +2,7 @@
 import { flattenModel } from './en16931.js';
 
 const cache = new Map();
-const strip = (p) => p.replace(/\[[^\]]*\]/g, '').replace(/\/@/g, '/@');
+const strip = (p) => p.replace(/\[[^\]]*\]/g, '');
 
 /** Map of generic path (no predicates/indices) → [terms] */
 export function termIndex(docType = 'Invoice') {
