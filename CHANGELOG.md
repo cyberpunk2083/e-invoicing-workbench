@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.2 – 2026-12-11
+
+### Fixed
+* **Line numbers of findings in SBDH-wrapped invoices** were counted from the start of the invoice inside the envelope
+  instead of from the start of the file, so they pointed at the wrong lines in the Source view (off by the length of
+  the envelope header). They now refer to the original file.
+* A processing instruction (`<?…?>`) containing "<" no longer shifts the line numbers of the elements after it.
+* **UBL schema check: empty numbers, dates and true/false values** (for example `<cbc:TaxAmount currencyID="EUR"/>`)
+  are now reported ("cbc:TaxAmount is empty; it must be a decimal number"), as XML Schema requires and as the CII
+  check already did. Before, only the business rules failed with "Cannot cast "" to xs:decimal". Empty text values
+  stay schema-valid (Peppol R008 reports them).
+
+### Tests
+* Every element of all 1,261 XML files of the official test suites must report the line of its start tag: as-is,
+  wrapped in an SBDH envelope and with CRLF line endings.
+* Empty-value checks for UBL and CII.
+
 ## 1.2.1 – 2026-12-11
 
 ### Security

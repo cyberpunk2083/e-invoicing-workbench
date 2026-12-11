@@ -61,18 +61,21 @@ export function parseXml(text, { DOMParserImpl } = {}) {
 function buildLineIndex(src) {
   const lines = [];
   let line = 1;
+  // End (exclusive) of the construct starting at i that ends with `marker`; the end of the text if unterminated.
+  const endOf = (i, marker) => { const k = src.indexOf(marker, i + 1); return k < 0 ? src.length : k + marker.length; };
   for (let i = 0; i < src.length; i++) {
     const ch = src[i];
     if (ch === '\n') { line++; continue; }
     if (ch !== '<') continue;
     const nx = src[i + 1];
-    if (nx === '!') {
-      const end = src.startsWith('<!--', i) ? src.indexOf('-->', i) + 3 : src.startsWith('<![CDATA[', i) ? src.indexOf(']]>', i) + 3 : src.indexOf('>', i) + 1;
+    // Comments, CDATA, declarations and processing instructions are skipped whole: their content may contain "<".
+    if (nx === '!' || nx === '?') {
+      const end = nx === '?' ? endOf(i, '?>') : src.startsWith('<!--', i) ? endOf(i, '-->') : src.startsWith('<![CDATA[', i) ? endOf(i, ']]>') : endOf(i, '>');
       for (let k = i; k < end; k++) if (src[k] === '\n') line++;
       i = end - 1;
       continue;
     }
-    if (nx === '?' || nx === '/') continue;
+    if (nx === '/') continue;
     lines.push(line);
   }
   return lines;
@@ -86,6 +89,12 @@ export function lineOf(node) {
   const doc = el.ownerDocument;
   const idx = lineIndex.get(doc);
   if (!idx) return null;
+  const found = elementOrdinal(doc, el);
+  return found >= 0 ? idx[found] ?? null : null;
+}
+
+/** Position of an element among all elements of its document, in document order (-1 if not found). */
+function elementOrdinal(doc, el) {
   let i = 0, found = -1;
   const walk = (x) => {
     for (let c = x.firstChild; c && found < 0; c = c.nextSibling) {
@@ -96,8 +105,10 @@ export function lineOf(node) {
     }
   };
   walk(doc);
-  return found >= 0 ? idx[found] ?? null : null;
+  return found;
 }
+
+const countElements = (n) => { let k = 0; for (let c = n.firstChild; c; c = c.nextSibling) if (c.nodeType === 1) k += 1 + countElements(c); return k; };
 
 export function prefixedName(n) {
   const ln = n.localName || n.nodeName.replace(/^.*:/, '');
@@ -190,8 +201,15 @@ export function unwrapSbdh(doc) {
   if (doc.documentElement.localName !== 'StandardBusinessDocument') return doc;
   for (const c of childElements(doc.documentElement)) {
     if (c.localName === 'Invoice' || c.localName === 'CreditNote' || c.localName === 'CrossIndustryInvoice') {
-      const xml = serialize(c);
-      return parseXml(xml);
+      const inner = parseXml(serialize(c));
+      // Keep the line numbers of the original file (envelope included), which is what the user sees:
+      // the inner document has the same elements in the same order, starting at the payload element.
+      const idx = lineIndex.get(doc);
+      if (idx) {
+        const start = elementOrdinal(doc, c);
+        if (start >= 0) lineIndex.set(inner, idx.slice(start, start + countElements(inner)));
+      }
+      return inner;
     }
   }
   return doc;

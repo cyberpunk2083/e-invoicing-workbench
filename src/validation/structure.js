@@ -69,9 +69,11 @@ export function validateStructure(doc, structure) {
         if (childElements(k).length) out.push(issue(k, 'XSD-CONTENT', `Basic component ${name} must not contain child elements`));
         const t = cbcTypeFor(structure, name);
         if (t) {
+          // Only number, date, time, true/false and binary types are checked here. An empty value is invalid for
+          // all of them except binary objects (an empty text or code is schema-valid; Peppol R008 reports those).
           const v = directText(k);
-          const err = v.trim() === '' && t !== 'BinaryObjectType' ? null : CBC_TYPE_CHECKS[t](v, k);
-          if (err) out.push(issue(k, 'XSD-DATATYPE', `${name} = "${v.trim().slice(0, 40)}" ${err} (${t})`));
+          const err = CBC_TYPE_CHECKS[t](v, k);
+          if (err) out.push(issue(k, 'XSD-DATATYPE', v.trim() === '' ? `${name} is empty; it ${err} (${t})` : `${name} = "${v.trim().slice(0, 40)}" ${err} (${t})`));
         }
       }
     }
